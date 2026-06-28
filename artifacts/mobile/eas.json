@@ -8,12 +8,15 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://3000-41dc0bdf-dd4d-4cac-b207-72b644105a0e-00-2ei8ztrdhqcs8.sisko.replit.dev"
+        "EXPO_PUBLIC_API_URL": "https://3000-7ec17bb3-f2c6-4741-bea1-157ba6ea4cc2-00-vagrrcjde2bc.sisko.replit.dev"
       }
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://3000-7ec17bb3-f2c6-4741-bea1-157ba6ea4cc2-00-vagrrcjde2bc.sisko.replit.dev"
       }
     }
   },
