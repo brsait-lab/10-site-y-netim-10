@@ -12,6 +12,23 @@ A comprehensive site/residential complex management platform with a mobile app (
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - Required env: `DATABASE_URL` — Postgres connection string (auto-set by Replit)
 
+## Yeni Workspace Kurulumu (Fork / Kopyalama)
+
+Workspace fork'landığında `REPLIT_DEV_DOMAIN` değişir. EAS build öncesi şunu çalıştırın:
+
+```bash
+cd artifacts/mobile && pnpm run setup-workspace
+```
+
+Bu komut `eas.json`'daki `EXPO_PUBLIC_API_URL`'i mevcut workspace domain'i ile günceller.
+
+**API Server** workflow otomatik olarak şunları yapar (manuel işlem gerekmez):
+1. Redis'i başlatır
+2. `prisma generate` + `prisma db push` ile DB'yi hazırlar
+3. TypeScript'i derler ve sunucuyu başlatır
+
+`DATABASE_URL` Replit tarafından otomatik olarak sağlanır.
+
 ## Stack
 
 - pnpm workspaces, Node.js 20, TypeScript 5.9
@@ -29,6 +46,7 @@ A comprehensive site/residential complex management platform with a mobile app (
 - `artifacts/api-server/prisma/schema.prisma` — database schema (source of truth)
 - `artifacts/mobile/` — Expo mobile app
 - `artifacts/mobile/app/` — Expo Router screens
+- `artifacts/mobile/scripts/setup-workspace.js` — EAS URL güncelleme scripti
 - `lib/api-spec/` — OpenAPI spec (source of truth for API contracts)
 - `lib/api-client-react/` — generated React Query hooks
 - `lib/api-zod/` — generated Zod schemas
@@ -40,6 +58,8 @@ A comprehensive site/residential complex management platform with a mobile app (
 - Redis is started inline by the API dev script; BullMQ degrades gracefully if Redis is unavailable
 - JWT-based auth (custom, not an external provider) — JWT_SECRET/SESSION_SECRET/IBAN_SECRET have dev fallbacks but must be set in production
 - The mobile Metro dev server proxies `/api/*` requests to the API server at localhost:3000
+- External API URL: `https://{REPLIT_DEV_DOMAIN}/api/*` → Metro proxy → Express:3000
+- The `3000-{domain}` port-subdomain URL is NOT externally accessible; always use the base domain
 - Socket.IO uses a single-instance mode by default; set `REDIS_ADAPTER_ENABLED=true` for multi-instance scaling
 
 ## Product
@@ -63,8 +83,11 @@ _Populate as you build._
 - R2 (file uploads) is optional — missing config causes URL-paste mode only, not a crash
 - Sentry is optional — missing DSN disables error tracking without crashing
 - The `onlyBuiltDependencies` list in `pnpm-workspace.yaml` controls which packages run post-install scripts
+- `eas.json` has a hardcoded `EXPO_PUBLIC_API_URL` — run `setup-workspace` after forking
+- External API calls go through Metro proxy (port 80), NOT directly to port 3000
 
 ## Pointers
 
 - DB schema changes: edit `artifacts/api-server/prisma/schema.prisma`, then the dev workflow runs `prisma db push` automatically
 - API contract changes: edit `lib/api-spec/`, then run codegen to update hooks and Zod schemas
+- EAS build URL: run `cd artifacts/mobile && pnpm run setup-workspace` to sync with current domain
