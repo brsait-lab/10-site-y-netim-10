@@ -3,8 +3,8 @@ modules = ["nodejs-20", "web", "bash"]
 [deployment]
 router = "application"
 deploymentTarget = "vm"
-run = ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
-build = ["bash", "-c", "pnpm install && cd artifacts/api-server && pnpm exec prisma generate && pnpm exec prisma db push && pnpm run build"]
+run = ["bash", "-c", "redis-server --daemonize yes --bind 127.0.0.1 --loglevel warning --maxmemory 256mb --maxmemory-policy noeviction 2>/dev/null || true && sleep 2 && NODE_ENV=production node --enable-source-maps artifacts/api-server/dist/index.mjs"]
+build = ["bash", "-c", "cd artifacts/api-server && pnpm exec prisma generate && pnpm exec prisma db push && pnpm run build"]
 
 [deployment.postBuild]
 args = ["pnpm", "store", "prune"]

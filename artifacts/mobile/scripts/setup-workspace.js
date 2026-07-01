@@ -1,26 +1,42 @@
 #!/usr/bin/env node
 /**
- * Yeni bir Replit workspace'inde çalıştırın:
- *   pnpm run setup-workspace
+ * EAS build öncesi eas.json'daki EXPO_PUBLIC_API_URL'i günceller.
  *
- * REPLIT_DEV_DOMAIN'i okuyarak eas.json'daki EXPO_PUBLIC_API_URL'i günceller.
- * Her workspace fork'unda domain farklı olduğu için EAS build öncesi çalıştırılmalıdır.
+ * Kullanım:
+ *   pnpm run setup-workspace                          → dev domain kullanır ($REPLIT_DEV_DOMAIN)
+ *   pnpm run setup-workspace -- --url https://...    → manuel URL girer (production deployment URL'i için)
+ *
+ * Örnekler:
+ *   pnpm run setup-workspace
+ *   pnpm run setup-workspace -- --url https://workspace-brsait.replit.app
  */
 
 const fs = require("fs");
 const path = require("path");
 
-const domain = process.env.REPLIT_DEV_DOMAIN;
+const args = process.argv.slice(2);
+const urlFlagIdx = args.indexOf("--url");
 
-if (!domain) {
-  console.error(
-    "Hata: REPLIT_DEV_DOMAIN ortam değişkeni bulunamadı.\n" +
-    "Bu script yalnızca Replit ortamında çalışır."
-  );
-  process.exit(1);
+let apiUrl;
+
+if (urlFlagIdx !== -1 && args[urlFlagIdx + 1]) {
+  apiUrl = args[urlFlagIdx + 1].replace(/\/+$/, "");
+  console.log(`Manuel URL kullanılıyor: ${apiUrl}`);
+} else {
+  const domain = process.env.REPLIT_DEV_DOMAIN;
+  if (!domain) {
+    console.error(
+      "Hata: REPLIT_DEV_DOMAIN ortam değişkeni bulunamadı.\n" +
+      "Bu script Replit ortamında çalıştırılmalıdır.\n" +
+      "Veya --url ile manuel URL girebilirsiniz:\n" +
+      "  pnpm run setup-workspace -- --url https://your-app.replit.app"
+    );
+    process.exit(1);
+  }
+  apiUrl = `https://${domain}`;
+  console.log(`REPLIT_DEV_DOMAIN'den alındı: ${apiUrl}`);
 }
 
-const apiUrl = `https://${domain}`;
 const easPath = path.resolve(__dirname, "..", "eas.json");
 
 let eas;
@@ -42,8 +58,6 @@ setApiUrl("production");
 
 fs.writeFileSync(easPath, JSON.stringify(eas, null, 2) + "\n");
 
-console.log(`eas.json güncellendi:`);
+console.log(`\neas.json güncellendi:`);
 console.log(`  EXPO_PUBLIC_API_URL = ${apiUrl}`);
 console.log(`  Profiller: preview, production`);
-console.log(`\nBu URL EAS build öncesi çalışan workspace'in domain'ine bağlıdır.`);
-console.log(`Domain değişirse bu scripti tekrar çalıştırın.`);
