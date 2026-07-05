@@ -92,6 +92,27 @@ model Site {
   deletedAt      DateTime? @map("deleted_at")
   createdAt      DateTime  @default(now()) @map("created_at")
 
+  // ── Sprint 0: Yaşam Döngüsü ───────────────────────────────────────────────
+  // "sales" | "construction" | "delivery" | "living"
+  phase              String    @default("living")
+  contractorId       String?   @map("contractor_id")
+  expectedDeliveryAt DateTime? @map("expected_delivery_at")
+
+  // ── Sprint 0: Proje Marka Kimliği (Project Branding) ──────────────────────
+  logoUrl        String? @map("logo_url")
+  primaryColor   String? @map("primary_color")
+  coverImageUrl  String? @map("cover_image_url")
+  contactPhone   String? @map("contact_phone")
+  contactEmail   String? @map("contact_email")
+  contactWebsite String? @map("contact_website")
+
+  // ── Sprint 0: Site Şablonu (Site Template) ────────────────────────────────
+  // Örnek: { "blocks": [{"label":"A","floors":10,"unitsPerFloor":4}], "naming":"block-floor-unit" }
+  templateConfig    Json?    @map("template_config")
+  // Üretilen daire anahtarları: ["A-1-01", "A-1-02", ..., "C-8-04"]
+  // v2'de Unit tablosuna migrate edilir; unitKey string referanslar korunur.
+  generatedUnitKeys String[] @default([]) @map("generated_unit_keys")
+
   @@map("sites")
 }
 
@@ -170,6 +191,10 @@ model Notification {
   siteId     String   @map("site_id")
   readBy     String[] @map("read_by")
   createdAt  DateTime @default(now()) @map("created_at")
+
+  // Sprint 0: Modül genişletme için esnek metadata (IoT, AI, gürültü analizi, vb.)
+  // Örnek: { "noiseType": "music", "week": 5, "deviceId": "sensor-42" }
+  metadata Json?
 
   reads NotificationRead[]
 
@@ -450,4 +475,61 @@ model RefreshToken {
   @@index([token])
   @@index([family])
   @@map("refresh_tokens")
+}
+
+// ── SPRINT 0: LIFECYCLE MODULES ───────────────────────────────────────────────
+// Tüm modüller bağımsız, faz bazlı, requirePhase + requireFeature ile korunur.
+
+// ── Construction: İnşaat Güncelleme ──────────────────────────────────────────
+model ConstructionUpdate {
+  id          String    @id @default(uuid())
+  siteId      String    @map("site_id")
+  authorId    String    @map("author_id")
+  title       String
+  body        String
+  week        Int
+  photoUrls   String[]  @default([]) @map("photo_urls")
+  isPublished Boolean   @default(false) @map("is_published")
+  publishedAt DateTime? @map("published_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([siteId, week(sort: Desc)])
+  @@index([siteId, isPublished])
+  @@map("construction_updates")
+}
+
+// ── Construction: Kilometre Taşı ──────────────────────────────────────────────
+model ConstructionMilestone {
+  id          String    @id @default(uuid())
+  siteId      String    @map("site_id")
+  title       String
+  isCompleted Boolean   @default(false) @map("is_completed")
+  completedAt DateTime? @map("completed_at")
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([siteId, order])
+  @@map("construction_milestones")
+}
+
+// ── Delivery: Dijital Teslim Dosyası ─────────────────────────────────────────
+// v2'de MeterReading, WarrantyDocument, DeliveryProtocol ayrı tablolar olarak eklenir.
+// unitKey → Site.generatedUnitKeys içindeki bir değer.
+// v2 migration: generatedUnitKeys → Unit tablosu; unitKey string → Unit.key FK.
+model DeliveryFile {
+  id         String    @id @default(uuid())
+  siteId     String    @map("site_id")
+  unitKey    String    @map("unit_key")
+  userId     String?   @map("user_id")
+  status     String    @default("pending") // "pending" | "signed" | "disputed"
+  signedAt   DateTime? @map("signed_at")
+  signerIp   String?   @map("signer_ip")
+  notes      String?
+  fileUrl    String?   @map("file_url")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@unique([siteId, unitKey])
+  @@index([siteId, status])
+  @@index([userId])
+  @@map("delivery_files")
 }
