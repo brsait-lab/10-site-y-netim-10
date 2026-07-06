@@ -352,6 +352,55 @@ router.post("/auth/register", async (req: Request, res: Response) => {
     return;
   }
 
+  // ── Contractor kaydı ──────────────────────────────────────────────────────
+  // Müteahhit joinCode ile siteye bağlanır.
+  // Site.contractorId ataması: yalnızca mevcut contractorId boşsa atanır.
+  // Mevcut contractor varsa overwrite yapılmaz — admin PATCH /sites/:id ile değiştirebilir.
+  if (role === "contractor") {
+    // Mevcut contractor kontrolü: site zaten bir contractor'a sahipse yeni atama yapılmaz
+    if (site.contractorId) {
+      res.json({
+        success: false,
+        message: "Bu sitenin müteahhidi zaten atanmış. Yöneticinizle iletişime geçin.",
+      });
+      return;
+    }
+
+    const user = await prisma.user.create({
+      data: {
+        name,
+        email: email.toLowerCase(),
+        passwordHash,
+        role: "contractor",
+        siteId: site.id,
+        status: "active",
+        phone,
+      },
+    });
+
+    // contractorId yalnızca boşsa atomik olarak ata
+    const updated = await prisma.site.updateMany({
+      where: { id: site.id, contractorId: null },
+      data: { contractorId: user.id },
+    });
+
+    if (updated.count === 0) {
+      // Başka bir kayıt yarışı oldu — kullanıcıyı oluştur ama atamayı yapma
+      // Admin manuel olarak atayabilir
+    }
+
+    const { accessToken, refreshToken } = await issueTokenPair(user);
+    res.json({
+      success: true,
+      message: "Müteahhit hesabı oluşturuldu.",
+      user: toUserDto(user),
+      token: accessToken,
+      accessToken,
+      refreshToken,
+    });
+    return;
+  }
+
   if (role === "resident") {
     const st = site.settlementType;
     if ((st === "villa") && !data.villaNo) {

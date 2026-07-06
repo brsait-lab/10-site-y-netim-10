@@ -68,6 +68,7 @@ router.get(
 router.get(
   "/construction/updates",
   requireAuth,
+  blockRoles("security", "merchant"),
   requireContractorSite(),
   requirePhase("construction", "delivery", "living"),
   async (req: Request, res: Response) => {
@@ -75,7 +76,7 @@ router.get(
     const page = Math.max(1, parseInt(String(req.query["page"] ?? "1")));
     const limit = Math.min(50, Math.max(1, parseInt(String(req.query["limit"] ?? "20"))));
 
-    // Sakinler yalnızca yayınlanmış güncellemeleri görebilir
+    // Yalnızca admin ve contractor taslakları görebilir; resident yalnızca yayınlanmış içeriği görür
     const publishedOnly = role === "resident";
 
     const [updates, total] = await Promise.all([
@@ -208,6 +209,7 @@ router.delete(
 router.get(
   "/construction/milestones",
   requireAuth,
+  blockRoles("security", "merchant"),
   requireContractorSite(),
   requirePhase("sales", "construction", "delivery", "living"),
   async (req: Request, res: Response) => {

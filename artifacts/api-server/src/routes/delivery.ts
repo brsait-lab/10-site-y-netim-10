@@ -144,13 +144,15 @@ router.post(
 );
 
 // ─── Dijital imza ─────────────────────────────────────────────────────────────
+// Yalnızca resident rolü imza atabilir; kendi dairesine ait dosyayı imzalar.
+// Admin/contractor imza simüle etmek için PATCH /delivery/files/:unitKey (status alanı) kullanır.
 router.patch(
   "/delivery/files/:unitKey/sign",
   requireAuth,
-  blockRoles("security", "merchant"),
+  requireRole("resident"),
   requirePhase("delivery"),
   async (req: Request, res: Response) => {
-    const { siteId, role, userId } = (req as AuthRequest).authUser;
+    const { siteId, userId } = (req as AuthRequest).authUser;
     const unitKey = decodeURIComponent(req.params["unitKey"] as string);
 
     const file = await prisma.deliveryFile.findUnique({
@@ -167,8 +169,16 @@ router.patch(
       return;
     }
 
-    // Sakin yalnızca kendi dairesini imzalayabilir
-    if (role === "resident" && file.userId !== userId) {
+    // Dosya bir residente atanmamışsa imzalanamaz — admin önce PATCH /delivery/files/:unitKey ile atama yapmalı
+    if (file.userId === null) {
+      res.status(403).json({
+        message: "Bu daire henüz bir kullanıcıya atanmamış. Yöneticinizle iletişime geçin.",
+      });
+      return;
+    }
+
+    // Resident yalnızca kendine atanmış daireyi imzalayabilir
+    if (file.userId !== userId) {
       res.status(403).json({ message: "Bu teslim dosyasını imzalama yetkiniz yok." });
       return;
     }

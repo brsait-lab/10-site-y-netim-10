@@ -16,6 +16,9 @@ import subscriptionRouter from "./subscription.js";
 import systemRouter from "./system.js";
 import dashboardRouter from "./dashboard.js";
 import subscriptionPaymentsRouter from "./subscription-payments.js";
+// Sprint 0: Lifecycle modules
+import constructionRouter from "./construction.js";
+import deliveryRouter from "./delivery.js";
 
 const router: IRouter = Router();
 
@@ -36,5 +39,8 @@ router.use(subscriptionRouter);
 router.use(systemRouter);
 router.use(dashboardRouter);
 router.use(subscriptionPaymentsRouter);
+// Sprint 0: Lifecycle modules
+router.use(constructionRouter);
+router.use(deliveryRouter);
 
 export default router;
