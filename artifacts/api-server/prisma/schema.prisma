@@ -481,6 +481,9 @@ model RefreshToken {
 // Tüm modüller bağımsız, faz bazlı, requirePhase + requireFeature ile korunur.
 
 // ── Construction: İnşaat Güncelleme ──────────────────────────────────────────
+// mediaItems: genişletilebilir medya listesi (Sprint 1: image; v2: video)
+// Her öğe: { type: "image"|"video", url: string, thumbnailUrl?: string, caption?: string, durationSecs?: number }
+// photoUrls korunur (geriye dönük uyumluluk); yeni istemciler mediaItems kullanır.
 model ConstructionUpdate {
   id          String    @id @default(uuid())
   siteId      String    @map("site_id")
@@ -489,12 +492,15 @@ model ConstructionUpdate {
   body        String
   week        Int
   photoUrls   String[]  @default([]) @map("photo_urls")
+  mediaItems  Json[]    @default([]) @map("media_items")
   isPublished Boolean   @default(false) @map("is_published")
   publishedAt DateTime? @map("published_at")
+  deletedAt   DateTime? @map("deleted_at")
   createdAt   DateTime  @default(now()) @map("created_at")
 
   @@index([siteId, week(sort: Desc)])
   @@index([siteId, isPublished])
+  @@index([siteId, deletedAt])
   @@map("construction_updates")
 }
 
@@ -526,10 +532,12 @@ model DeliveryFile {
   signerIp   String?   @map("signer_ip")
   notes      String?
   fileUrl    String?   @map("file_url")
+  deletedAt  DateTime? @map("deleted_at")
   createdAt  DateTime  @default(now()) @map("created_at")
 
   @@unique([siteId, unitKey])
   @@index([siteId, status])
   @@index([userId])
+  @@index([siteId, deletedAt])
   @@map("delivery_files")
 }
