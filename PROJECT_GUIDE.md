@@ -4,8 +4,10 @@
 > Her sprint sonunda güncellenir. Büyük mimari kararlar ve iş kuralları **yalnızca bu dokümana işlendiğinde resmî kabul edilir.**
 > Kod ile bu doküman çelişirse, önce bu dokümanın güncel olup olmadığı kontrol edilir; karar bu dokümanda yazılı olandır.
 
+> **Forensic Audit doğrulandı (09 Temmuz 2026).** `FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md` raporu, Construction/Delivery/Noise modüllerinin repository'de henüz implement edilmediğini kesin kanıtla doğrulamıştır. Bu doküman, bu bulguya göre güncellenmiştir. **Repository, tek gerçek kaynak (Source of Truth) kabul edilir** — kodda karşılığı olmayan hiçbir modül bu dokümanda "tamamlandı" veya "mevcut" olarak yazılamaz.
+
 Son güncelleme: 09 Temmuz 2026
-Versiyon: 1.0
+Versiyon: 1.1
 
 ---
 
@@ -66,11 +68,13 @@ sales → construction → delivery → living
 ```
 
 * **sales (Satış):** Proje henüz satışta, birimler alıcı buluyor.
-* **construction (İnşaat):** İnşaat süreci başladı; müteahhit ilerleme paylaşıyor (ConstructionUpdate, ConstructionMilestone).
-* **delivery (Teslim):** Birimler tamamlandı, teslim süreci başladı (DeliveryFile üzerinden dijital teslim).
-* **living (Yaşam):** Site aktif olarak yaşanıyor; aidat, duyuru, kargo, esnaf, sohbet modülleri devrede.
+* **construction (İnşaat):** İnşaat süreci başladı; müteahhit ilerleme paylaşacak *(veri modeli — ConstructionUpdate, ConstructionMilestone — **Planned**, bkz. FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md ve ROADMAP.md)*.
+* **delivery (Teslim):** Birimler tamamlandı, teslim süreci başlayacak *(veri modeli — DeliveryFile — **Planned**, bkz. FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md ve ROADMAP.md)*.
+* **living (Yaşam):** Site aktif olarak yaşanıyor; aidat, duyuru, kargo, esnaf, sohbet modülleri devrede (tamamlandı).
 
 **Kural: Faz geçişleri tek yönlüdür, geri dönüş yoktur.** Bir site `living` fazına geçtikten sonra `construction` fazına döndürülemez. Bu kural sistemin veri bütünlüğü ve iş mantığı için kritiktir; her faz geçişi audit log'a işlenir.
+
+**Not (Forensic Audit doğrulandı):** `Site.phase` alanı ve faz kavramının kendisi kodda mevcuttur. Ancak `construction` ve `delivery` fazlarına özgü veri modelleri henüz implement edilmemiştir — bu fazlardaki siteler şu an yalnızca faz etiketini taşır, faza özgü içerik (ilerleme güncellemesi, milestone, teslim dosyası) üretilemez.
 
 ---
 
@@ -94,7 +98,7 @@ Abonelik durumu, kritik yazma işlemlerini (ödeme, gider, duyuru, paket, esnaf 
 | **resident** | Yalnızca **yayınlanmış** içerikleri görür (duyuru, inşaat/teslim güncellemeleri). Kendi aidat/ödeme bilgilerine erişir. |
 | **security** | Kargo ve ziyaretçi/güvenlik akışlarını yönetir. |
 | **merchant** | Esnaf modülü üzerinden kendi hizmet/ürün görünürlüğünü yönetir. |
-| **contractor** | Yalnızca **kendi projesine** ait inşaat/teslim verilerini görür ve günceller. Başka projelere erişimi yoktur. |
+| **contractor** | Yalnızca **kendi projesine** ait inşaat/teslim verilerini görür ve günceller *(inşaat/teslim veri modeli — Planned, bkz. Bölüm 5)*. Başka projelere erişimi yoktur. |
 
 **Mimari ilke:** Multi-tenant yapı ve site izolasyonu her koşulda korunur. Bir kullanıcı, yetkisi olmayan hiçbir siteye veya role ait veriye erişemez (IDOR koruması zorunludur).
 
@@ -103,7 +107,7 @@ Abonelik durumu, kritik yazma işlemlerini (ödeme, gider, duyuru, paket, esnaf 
 ## 8. KVKK ve Güvenlik İlkeleri
 
 * Kişisel veriler yalnızca amacına uygun ve gerekli ölçüde işlenir.
-* **Gürültü bildirimi tamamen anonimdir** — gönderen kimliği sistem içinde dahi görünmez, günde 1 bildirim ile sınırlıdır.
+* **Gürültü bildirimi tamamen anonim olacak şekilde tasarlanacaktır** *(Planned — henüz implement edilmedi, bkz. FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md)*: gönderen kimliği sistem içinde dahi görünmeyecek, günde 1 bildirim ile sınırlı olacaktır. Bu kural, modül geliştirilmeye başlandığı andan itibaren zorunludur.
 * Her kritik işlem **Audit Log**'a yazılır (kim, ne zaman, ne yaptı).
 * Veri silme işlemleri **Soft Delete** ile yapılır; kalıcı silme yoktur (geri dönüş ve denetim için).
 * IDOR (Insecure Direct Object Reference) açıklarına karşı her endpoint site/kullanıcı bazlı yetki kontrolünden geçer.
@@ -146,11 +150,14 @@ Abonelik durumu, kritik yazma işlemlerini (ödeme, gider, duyuru, paket, esnaf 
 
 ## 12. Gelecek Vizyonu
 
-* **AI destekli özellikler** — akıllı bildirim önceliklendirme, inşaat ilerleme tahmini, sakin taleplerinin otomatik sınıflandırılması.
-* **Akıllı Site (Smart Site)** — IoT entegrasyonları ile fiziksel site altyapısının (giriş sistemleri, enerji, güvenlik) dijital platforma bağlanması.
-* **Ortak Pazar (Marketplace)** — esnaf ve sakinleri buluşturan, komisyon bazlı gelir üreten bir pazar yeri (Sprint 4).
-* **İnşaat Yönetimi Modülünün Derinleştirilmesi** — müteahhitler için tam teşekküllü proje yönetim araçları (bütçe takibi, tedarikçi yönetimi, zaman çizelgesi).
-* **Delivery Experience'ın Genişletilmesi** — dijital teslim sürecinin (DeliveryFile) sözleşme, garanti takibi ve destek taleplerini kapsayacak şekilde büyütülmesi (Sprint 5).
+> **Forensic Audit doğrulandı:** Aşağıdaki maddelerden Construction/Delivery/Noise ile ilgili olanlar **Planned** statüsündedir; "derinleştirme/genişletme" ifadeleri, önce sıfırdan geliştirme anlamına gelir (mevcut bir temel yoktur). Hedef sprint'ler için bkz. `ROADMAP.md`.
+
+* **AI destekli özellikler** — akıllı bildirim önceliklendirme, inşaat ilerleme tahmini, sakin taleplerinin otomatik sınıflandırılması. *(Planned)*
+* **Akıllı Site (Smart Site)** — IoT entegrasyonları ile fiziksel site altyapısının (giriş sistemleri, enerji, güvenlik) dijital platforma bağlanması. *(Planned)*
+* **Ortak Pazar (Marketplace)** — esnaf ve sakinleri buluşturan, komisyon bazlı gelir üreten bir pazar yeri. *(Planned — bkz. ROADMAP.md)*
+* **İnşaat Yönetimi Modülü (Construction Platform)** — müteahhitler için ilerleme paylaşımı, milestone yönetimi ve proje yönetim araçları (bütçe takibi, tedarikçi yönetimi, zaman çizelgesi). *(Planned — sıfırdan geliştirilecek, bkz. FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md ve ROADMAP.md)*
+* **Teslim Deneyimi (Delivery Platform)** — dijital teslim sürecinin (DeliveryFile, sözleşme, garanti takibi, destek talepleri) sıfırdan geliştirilmesi. *(Planned — bkz. FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md ve ROADMAP.md)*
+* **Gürültü Bildirimi Modülü (Noise Platform)** — anonim, KVKK uyumlu gürültü bildirim sistemi. *(Planned — bkz. FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md ve ROADMAP.md)*
 * Uzun vadede: Türkiye'den başlayıp bölgesel pazarlara açılabilecek, çok dilli ve çok kiracılı bir SaaS platformu.
 
 ---

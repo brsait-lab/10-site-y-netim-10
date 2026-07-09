@@ -1,5 +1,8 @@
 # Site Yönetim Sistemi - REPLIT_CONTEXT
 
+> **Forensic Audit doğrulandı (09 Temmuz 2026).**
+> Bu dosyanın önceki sürümü, `ConstructionUpdate`, `ConstructionMilestone`, `DeliveryFile` ve `NoiseComplaint` modüllerini "tamamlandı" olarak listeliyordu. `FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md` raporunda yapılan tam kapsamlı inceleme (tüm git geçmişi, tüm branch'ler, tüm migration'lar, tüm route/service dosyaları), bu dört modülün repository'de **hiç implement edilmediğini** kesin kanıtla göstermiştir. Bu doküman artık gerçek repository durumunu yansıtacak şekilde düzeltilmiştir. **Repository, bundan sonra tek gerçek kaynak (Source of Truth) kabul edilir** — bu dosyadaki hiçbir madde, kodda karşılığı doğrulanmadan "tamamlandı" olarak yazılamaz.
+
 ## Proje Özeti
 
 Bu proje çok kiracılı (multi-tenant) bir Site Yönetim Platformudur.
@@ -12,9 +15,9 @@ Amaç:
 * Kargo yönetimi
 * Esnaf yönetimi
 * Sohbet sistemi
-* Gürültü bildirimi
-* İnşaat süreci yönetimi
-* Teslim süreci yönetimi
+* Gürültü bildirimi *(Planned — bkz. Bölüm "Önemli Modüller")*
+* İnşaat süreci yönetimi *(Planned — bkz. Bölüm "Önemli Modüller")*
+* Teslim süreci yönetimi *(Planned — bkz. Bölüm "Önemli Modüller")*
 
 tek bir platformda toplamak.
 
@@ -32,8 +35,8 @@ Backend:
 * Express
 * Prisma
 * PostgreSQL
-* Redis
-* Socket.IO
+* Redis *(bağımlılık mevcut, aktif kullanılmıyor — bkz. ARCHITECTURE.md §7)*
+* Socket.IO *(bağımlılık mevcut, aktif kullanılmıyor — bkz. ARCHITECTURE.md §8)*
 
 Mobil:
 
@@ -77,75 +80,44 @@ sales → construction → delivery → living
 
 Geri dönüş yoktur.
 
----
-
-# Tamamlanan Sprintler
-
-## Sprint 0
-
-Tamamlandı
-
-* contractor rolü
-* construction route kayıtları
-* delivery route kayıtları
-* phase sistemi
-* güvenlik düzeltmeleri
-* IDOR korumaları
+**Not:** `Site.phase` alanı ve faz kavramı doğrulanmıştır (bkz. PROJECT_GUIDE.md, ARCHITECTURE.md §13). Ancak `construction` ve `delivery` fazlarına özgü veri modelleri (ConstructionUpdate, ConstructionMilestone, DeliveryFile) henüz mevcut değildir — bkz. "Önemli Modüller" bölümü.
 
 ---
 
-## Sprint 1
+# Gerçekleşen Sprintler (Repository'den Doğrulanmış)
 
-Tamamlandı
+Aşağıdaki liste, yalnızca kod tabanında (route, service, schema, migration) doğrulanabilen işleri içerir. Önceki sürümdeki "Sprint 0/1/2-A" listesi, doğrulanamayan maddeler (construction/delivery ile ilgili tüm kalemler) çıkarılarak düzeltilmiştir.
 
-* ConstructionUpdate
-* ConstructionMilestone
-* DeliveryFile
-* Audit Log
-* Soft Delete
-* Timeline altyapısı
-* Socket.IO olayları
-* Push Notification altyapısı
-* Media altyapısı
+## Sprint A — Temel Altyapı ve Güvenlik
 
----
+Tamamlandı (repository'den doğrulanmıştır)
 
-## Sprint 2-A
+* Multi-tenant temel yapı (Site, User, siteId izolasyonu)
+* Rol sistemi (admin, resident, security, merchant, contractor)
+* Audit Log (`PaymentAuditLog`)
+* Soft Delete (`Site.deletedAt`, `User.deletedAt`)
+* Finans modülü (Payment, UserPayment, Expense — unit-bazlı ve kullanıcı-bazlı aidat takibi)
+* Sohbet modülü (Chat, Message, ChatParticipant)
+* Kargo modülü (Package)
+* Esnaf modülü (Vendor, VendorCategory, VendorRequest)
+* Bildirim/duyuru modülü (Notification, NotificationRead)
+* Abonelik/SaaS altyapısı (Plan, Subscription)
 
-Tamamlandı
+## Sprint B — Üretime Hazırlık (Phase 11 Aktivasyonu)
 
-* API wrapper katmanı
-* Construction API client
-* Delivery API client
-* Contractor route grubu
-* Contractor dashboard iskeleti
-* Reusable UI componentleri
+Tamamlandı (repository'den doğrulanmıştır)
 
-Oluşturulan ortak componentler:
-
-* Timeline
-* ProgressCard
-* PhaseBadge
-* EmptyState
-* ErrorState
-* SectionHeader
+* Arşivleme scheduler'ı (node-cron, günlük 03:00 Europe/Istanbul)
+* NotificationService → QueueService → PushService pipeline'ının gerçek route'lara bağlanması
+* `requireActiveSubscription()` middleware'inin 5 kritik POST endpoint'inde aktif edilmesi
+* Sentry entegrasyonu (graceful DSN fallback ile)
+* Observability düzeltmesi (Pino logging — userId/siteId/role/requestId)
 
 ---
 
-# Devam Eden Sprint
+# Devam Eden / Planlanan Sprintler
 
-## Sprint 2-B
-
-Contractor Experience
-
-Hedef:
-
-* Contractor Dashboard
-* Haftalık Güncellemeler
-* Fotoğraf yükleme
-* Milestone yönetimi
-* Taslak kaydetme
-* Yayınlama sistemi
+Bkz. `ROADMAP.md` — güncel sprint sıralaması ve hedefler artık bu dosyada değil, ayrı ve daha detaylı bir yol haritası dokümanında tutulur.
 
 ---
 
@@ -175,6 +147,12 @@ Hedef:
 * Resident yalnızca yayınlanan içerikleri görecek
 * Admin her şeyi görebilecek
 
+## Dokümantasyon
+
+* Repository, tek gerçek kaynak (Source of Truth) kabul edilir.
+* Kodda karşılığı olmayan hiçbir modül "tamamlandı" olarak yazılamaz.
+* Bir modülün durumu değiştiğinde (Planned → In Progress → Completed), önce kod/migration doğrulanır, sonra doküman güncellenir — asla tersi değil.
+
 ---
 
 # Tasarım
@@ -194,45 +172,41 @@ Stil:
 
 # Önemli Modüller
 
-## Gürültü Bildirimi
+## Gürültü Bildirimi — **Planned**
 
-Anonim çalışır.
+Durum: Kodda ve migration geçmişinde karşılığı yoktur (bkz. `FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md`, Bölüm 2.4). `notifications.ts` içinde yalnızca isim düzeyinde dolaylı bir iz bulunmaktadır; bağımsız bir modül olarak implement edilmemiştir.
 
-Gönderen görünmez.
+Planlanan iş kuralları (geliştirme başladığında uygulanacak):
 
-Günde 1 kez gönderilebilir.
+* Anonim çalışır.
+* Gönderen görünmez.
+* Günde 1 kez gönderilebilir.
+* KVKK uyumludur.
 
-KVKK uyumludur.
-
----
-
-## Construction Module
-
-ConstructionUpdate
-
-ConstructionMilestone
-
-üzerinden çalışır.
+Hedef sprint: bkz. `ROADMAP.md`
 
 ---
 
-## Delivery Module
+## Construction Module (İnşaat Modülü) — **Planned**
 
-DeliveryFile
+Durum: `ConstructionUpdate` ve `ConstructionMilestone` modelleri kodda, şemada ve migration geçmişinde bulunmamaktadır (bkz. `FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md`, Bölüm 2.1-2.2). `Site.phase` alanındaki `construction` değeri mevcuttur, ancak bu faza özgü veri modeli henüz yoktur.
 
-üzerinden çalışır.
+Hedef sprint: bkz. `ROADMAP.md`
 
-Dijital teslim süreci ileride genişletilecektir.
+---
+
+## Delivery Module (Teslim Modülü) — **Planned**
+
+Durum: `DeliveryFile` modeli kodda, şemada ve migration geçmişinde bulunmamaktadır (bkz. `FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md`, Bölüm 2.3). `Site.phase` alanındaki `delivery` değeri mevcuttur, ancak bu faza özgü veri modeli henüz yoktur.
+
+Dijital teslim süreci, modül geliştirildikten sonra genişletilecektir.
+
+Hedef sprint: bkz. `ROADMAP.md`
 
 ---
 
 # Yapılacaklar
 
-Sprint 2-B
-Sprint 2-C
-Sprint 2-D
-Sprint 3 Push Notification
-Sprint 4 Ortak Pazar
-Sprint 5 Delivery Experience
+Güncel ve detaylı sprint sıralaması artık `ROADMAP.md` dosyasında tutulur. Bu dosyadaki sprint listesi tekrarlanmaz; tek doğruluk kaynağı `ROADMAP.md`'dir.
 
-Bu dosya yeni AI oturumlarında ilk okunacak dosyadır.
+Bu dosya (REPLIT_CONTEXT.md) yeni AI oturumlarında ilk okunacak dosyadır. Detaylı yol haritası için `ROADMAP.md`, iş kuralları/vizyon için `PROJECT_GUIDE.md`, mimari için `ARCHITECTURE.md`, veri modeli için `DATABASE.md` okunmalıdır.
