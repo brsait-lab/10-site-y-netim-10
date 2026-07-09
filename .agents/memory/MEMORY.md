@@ -9,3 +9,4 @@
 - [Phase B cache & batch](phase-b-cache-batch.md) — Redis cache on 5 endpoints + explicit invalidation; push_notification_chunk batch splitting (>100 tokens); Prisma $extends slow query logging; GET /subscription/status; GET /expenses/stats
 - [Refresh token & interceptor](refresh-token-interceptor.md) — full RT system: server (rotation, family reuse detection, logout-all), mobile interceptor (lock, retry, force-logout), SecureStore storage
 - [Beta fix session](beta-fixes.md) — merchant DataContext 403 crash fix; security notif auth bug; security send UI; resident general broadcast prevention; blockRoles patterns
+- [Sprint 2 construction experience infra](sprint2-construction-experience.md) — Görev 2-A/B/C/D numbering; wrapper-client pattern for un-codegen'd endpoints; reusable UI primitives; role-add checklist; known pre-existing typecheck failures

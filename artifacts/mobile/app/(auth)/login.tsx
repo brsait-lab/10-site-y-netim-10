@@ -27,6 +27,7 @@ const ROLES: {
   { key: "resident", label: "Sakin", sub: "Daire sahibi / kiracı", icon: "home" },
   { key: "security", label: "Güvenlik", sub: "Güvenlik görevlisi", icon: "shield" },
   { key: "merchant", label: "Esnaf", sub: "İşletme sahibi", icon: "shopping-bag" },
+  { key: "contractor", label: "Müteahhit", sub: "İnşaat yüklenicisi", icon: "tool" },
 ];
 
 export default function LoginScreen() {
@@ -75,6 +76,7 @@ export default function LoginScreen() {
         case "resident": router.replace("/(resident)"); break;
         case "security": router.replace("/(security)"); break;
         case "merchant": router.replace("/(merchant)"); break;
+        case "contractor": router.replace("/(contractor)"); break;
       }
     }
   };

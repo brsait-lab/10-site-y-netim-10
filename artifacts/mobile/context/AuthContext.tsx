@@ -25,7 +25,7 @@ import React, {
 
 import * as tokenStore from "@/lib/tokenStore";
 
-export type UserRole = "admin" | "resident" | "security" | "merchant";
+export type UserRole = "admin" | "resident" | "security" | "merchant" | "contractor";
 export type UserStatus = "pending" | "active" | "rejected";
 
 export type User = UserDto & {

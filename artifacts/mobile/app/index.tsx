@@ -22,6 +22,7 @@ export default function RootIndex() {
     case "resident": return <Redirect href="/(resident)" />;
     case "security": return <Redirect href="/(security)" />;
     case "merchant": return <Redirect href="/(merchant)" />;
+    case "contractor": return <Redirect href="/(contractor)" />;
     default: return <Redirect href="/(auth)/login" />;
   }
 }

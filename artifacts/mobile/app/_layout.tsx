@@ -53,6 +53,7 @@ function RootLayoutNav() {
       <Stack.Screen name="(resident)" />
       <Stack.Screen name="(security)" />
       <Stack.Screen name="(merchant)" />
+      <Stack.Screen name="(contractor)" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
     </Stack>
