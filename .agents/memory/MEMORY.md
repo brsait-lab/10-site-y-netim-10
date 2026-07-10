@@ -2,3 +2,4 @@
 - [RC hardening additions](rc-hardening.md) — rate limiters, shared audit.ts, dataRetention.ts, push schema fields, upload webp removed, secrets.ts DB+R2 checks, error middleware
 - [Scale prep phases](scale-prep.md) — 10-phase production scale prep; Decimal amounts, FK relations, Plan/Subscription models, atomic payments, notification sender fix, service layer (NotificationService/QueueService/PushService/ChatService), archiving jobs, readiness report
 - [Phase 11 activation](phase11-activation.md) — real activation: scheduler (node-cron), NotificationService pipeline wired, subscription middleware on 5 POST routes, Sentry + customProps observability
+- [Prisma schema management](prisma-schema-management.md) — use `prisma migrate dev` in artifacts/api-server; never run drizzle push in lib/db, it targets a separate legacy schema and risks data loss

@@ -1,0 +1,78 @@
+Onaylıyorum ancak aşağıdaki mimari kararları uygulayarak başlayalım.
+
+## 1. Validation
+
+Yeni modülde Zod kullanmaya başlamayalım.
+
+Sebebi:
+
+* Mevcut projedeki route'ların büyük bölümü manuel validation kullanıyor.
+* Sadece Construction modülünde Zod kullanırsak proje içerisinde iki farklı standart oluşur.
+* Tüm API'nin Zod'a geçirilmesi ayrı bir refactor sprinti olacak.
+
+Bu nedenle Sprint 2-B boyunca mevcut manuel validation standardını koruyalım.
+
+---
+
+## 2. Contractor Yetkilendirmesi
+
+Bu sprintte yalnızca Site seviyesinde izolasyon yeterli.
+
+Yeni `assignedContractorId` veya ek ilişki modeli eklemeyelim.
+
+Kural şu olsun:
+
+* Contractor yalnızca kendi `siteId` verilerini görebilir.
+* JWT içindeki `siteId` tek yetkili kaynaktır.
+* Body veya query'den gelen siteId hiçbir zaman kullanılmayacaktır.
+
+İleride çoklu proje yöneten müteahhitler için ayrı ContractorSite modeli tasarlanacaktır.
+
+---
+
+## 3. Test Altyapısı
+
+Vitest kurulumu bu sprintte yapılmasın.
+
+Repository'de henüz standart test altyapısı bulunmuyor.
+
+Bu sprint sonunda:
+
+* Build başarılı olmalı.
+* Typecheck başarılı olmalı.
+* Manuel endpoint doğrulamaları yapılmalı.
+* Audit Log kontrol edilmeli.
+
+Vitest kurulumu ayrı bir kalite sprintinde topluca yapılacaktır.
+
+---
+
+## 4. Ek Mimari Kararlar
+
+Aşağıdaki kuralları da uygula:
+
+* Soft Delete yalnızca `cancelledAt` ile yapılacak.
+* Fiziksel delete kullanılmayacak.
+* Audit Log tüm create/update/delete işlemlerini kaydedecek.
+* Pagination tüm GET endpointlerinde standart olacak.
+* DTO yapısı mevcut Expense modülü ile aynı standardı takip edecek.
+* Kod stili mevcut backend konvansiyonlarından sapmayacak.
+
+---
+
+## 5. Sprint 2-B Hedefi
+
+Bu sprint sonunda aşağıdakiler tamamen çalışır durumda olmalı:
+
+* ConstructionUpdate CRUD
+* ConstructionMilestone CRUD
+* Site bazlı izolasyon
+* Contractor yetkileri
+* Audit Log
+* Soft Delete
+* Pagination
+* OpenAPI uyumu
+* Typecheck temiz
+* Build başarılı
+
+Kod yazımına bu mimari kararlarla başlayabilirsin.

@@ -6,6 +6,43 @@ datasource db {
   provider = "postgresql"
 }
 
+// ── SPRINT 2-B: CONSTRUCTION FOUNDATION ────────────────────────────────────────
+
+model ConstructionUpdate {
+  id          String    @id @default(uuid())
+  siteId      String    @map("site_id")
+  title       String
+  description String    @default("")
+  photoUrls   String[]  @map("photo_urls")
+  createdBy   String    @map("created_by")
+  cancelledAt DateTime? @map("cancelled_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([siteId, createdAt(sort: Desc)])
+  @@index([siteId, cancelledAt])
+  @@map("construction_updates")
+}
+
+model ConstructionMilestone {
+  id          String    @id @default(uuid())
+  siteId      String    @map("site_id")
+  title       String
+  description String    @default("")
+  status      String    @default("planned")
+  dueDate     String?   @map("due_date")
+  completedAt DateTime? @map("completed_at")
+  createdBy   String    @map("created_by")
+  cancelledAt DateTime? @map("cancelled_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([siteId, createdAt(sort: Desc)])
+  @@index([siteId, status])
+  @@index([siteId, cancelledAt])
+  @@map("construction_milestones")
+}
+
 // ── PHASE 2: SUBSCRIPTION & REVENUE ARCHITECTURE ──────────────────────────────
 
 model Plan {

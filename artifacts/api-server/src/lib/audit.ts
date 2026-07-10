@@ -11,6 +11,9 @@
  *   Vendor:   vendor_request_created, vendor_request_updated
  *   Bildirim: notification_sent
  *   Kargo:    package_received, package_delivered
+ *   İnşaat:   construction_update_created, construction_update_cancelled,
+ *             construction_milestone_created, construction_milestone_updated,
+ *             construction_milestone_cancelled
  *
  * Transaction desteği:
  *   client parametresi ile Prisma transaction client kabul eder.
