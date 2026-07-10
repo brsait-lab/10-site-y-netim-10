@@ -86,7 +86,7 @@ Bu projenin resmi dokümantasyon seti, `docs/` klasöründe okunma sırasına g�
 * [`docs/05_BUSINESS_RULES.md`](./docs/05_BUSINESS_RULES.md) — Rol bazlı iş kuralları, site yaşam döngüsü, aidat/bildirim/sohbet/esnaf kuralları.
 * [`docs/06_SECURITY.md`](./docs/06_SECURITY.md) — Kimlik doğrulama, yetkilendirme, çok kiracılı güvenlik, KVKK, tehdit modeli.
 * [`docs/07_ROADMAP.md`](./docs/07_ROADMAP.md) — Doğrulanmış geçmiş sprint'ler ve planlanan gelecek modüller.
-* `docs/08_CHANGELOG.md` — *Henüz oluşturulmadı.* Kullanıcı onayıyla hazırlanacak sıradaki dokümandır.
+* [`docs/08_CHANGELOG.md`](./docs/08_CHANGELOG.md) — Gerçek commit geçmişinden üretilmiş sürüm/değişiklik kaydı.
 * [`docs/09_FORENSIC_AUDIT.md`](./docs/09_FORENSIC_AUDIT.md) — Construction/Delivery modüllerine ilişkin kod-doğrulama denetim raporu.
 * [`DOCUMENTATION_UPDATE_REPORT.md`](./DOCUMENTATION_UPDATE_REPORT.md) — Dokümantasyon güncelleme geçmişi özeti (kök dizinde kalmıştır, numaralı sıraya dahil değildir).
 
