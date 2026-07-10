@@ -76,18 +76,19 @@ Her `artifacts/` dizini bağımsız bir servis olarak çalışır ve kendi `pack
 
 ## Dokümantasyon
 
-Bu projenin resmi dokümantasyon seti, kök dizinde aşağıdaki dosyalarda tutulur. Tüm dokümanlar, çalışan kod üzerinden doğrulanmıştır ve "canlı doküman" olarak güncellenmeye devam eder:
+Bu projenin resmi dokümantasyon seti, `docs/` klasöründe okunma sırasına göre numaralandırılmış dosyalarda tutulur. Tüm dokümanlar, çalışan kod üzerinden doğrulanmıştır ve "canlı doküman" olarak güncellenmeye devam eder:
 
-* [`ARCHITECTURE.md`](./ARCHITECTURE.md) — Sistem mimarisi, servis sınırları, teknoloji tercihleri.
-* [`DATABASE.md`](./DATABASE.md) — Veritabanı şeması, modeller, ilişkiler.
-* [`API.md`](./API.md) — Tüm API endpoint'leri, yetkilendirme matrisi, request/response sözleşmeleri.
-* [`BUSINESS_RULES.md`](./BUSINESS_RULES.md) — Rol bazlı iş kuralları, site yaşam döngüsü, aidat/bildirim/sohbet/esnaf kuralları.
-* [`SECURITY.md`](./SECURITY.md) — Kimlik doğrulama, yetkilendirme, çok kiracılı güvenlik, KVKK, tehdit modeli.
-* [`ROADMAP.md`](./ROADMAP.md) — Doğrulanmış geçmiş sprint'ler ve planlanan gelecek modüller.
-* [`PROJECT_GUIDE.md`](./PROJECT_GUIDE.md) — Proje geliştirme rehberi.
-* [`REPLIT_CONTEXT.md`](./REPLIT_CONTEXT.md) — Replit ortamına özgü bağlam ve kurulum notları.
-* [`FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md`](./FORENSIC_AUDIT_CONSTRUCTION_DELIVERY.md) — Construction/Delivery modüllerine ilişkin kod-doğrulama denetim raporu.
-* [`DOCUMENTATION_UPDATE_REPORT.md`](./DOCUMENTATION_UPDATE_REPORT.md) — Dokümantasyon güncelleme geçmişi özeti.
+* [`docs/00_PROJECT_GUIDE.md`](./docs/00_PROJECT_GUIDE.md) — Proje geliştirme rehberi.
+* [`docs/01_REPLIT_CONTEXT.md`](./docs/01_REPLIT_CONTEXT.md) — Replit ortamına özgü bağlam ve kurulum notları.
+* [`docs/02_ARCHITECTURE.md`](./docs/02_ARCHITECTURE.md) — Sistem mimarisi, servis sınırları, teknoloji tercihleri.
+* [`docs/03_DATABASE.md`](./docs/03_DATABASE.md) — Veritabanı şeması, modeller, ilişkiler.
+* [`docs/04_API.md`](./docs/04_API.md) — Tüm API endpoint'leri, yetkilendirme matrisi, request/response sözleşmeleri.
+* [`docs/05_BUSINESS_RULES.md`](./docs/05_BUSINESS_RULES.md) — Rol bazlı iş kuralları, site yaşam döngüsü, aidat/bildirim/sohbet/esnaf kuralları.
+* [`docs/06_SECURITY.md`](./docs/06_SECURITY.md) — Kimlik doğrulama, yetkilendirme, çok kiracılı güvenlik, KVKK, tehdit modeli.
+* [`docs/07_ROADMAP.md`](./docs/07_ROADMAP.md) — Doğrulanmış geçmiş sprint'ler ve planlanan gelecek modüller.
+* `docs/08_CHANGELOG.md` — *Henüz oluşturulmadı.* Kullanıcı onayıyla hazırlanacak sıradaki dokümandır.
+* [`docs/09_FORENSIC_AUDIT.md`](./docs/09_FORENSIC_AUDIT.md) — Construction/Delivery modüllerine ilişkin kod-doğrulama denetim raporu.
+* [`DOCUMENTATION_UPDATE_REPORT.md`](./DOCUMENTATION_UPDATE_REPORT.md) — Dokümantasyon güncelleme geçmişi özeti (kök dizinde kalmıştır, numaralı sıraya dahil değildir).
 
 ---
 
@@ -127,7 +128,7 @@ Proje, **sprint tabanlı** bir geliştirme modeliyle ilerler. Her sprint, bağı
 
 ## Yol Haritası
 
-Detaylı sprint planı, tamamlanmış/planlanan modüller ve aralarındaki bağımlılıklar için bkz. [`ROADMAP.md`](./ROADMAP.md).
+Detaylı sprint planı, tamamlanmış/planlanan modüller ve aralarındaki bağımlılıklar için bkz. [`docs/07_ROADMAP.md`](./docs/07_ROADMAP.md).
 
 ---
 
