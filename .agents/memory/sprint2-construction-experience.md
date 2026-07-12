@@ -1,0 +1,13 @@
+---
+name: Sprint 2 construction experience infra (Görev 2-A)
+description: Conventions established for the multi-sprint "İnşaat Deneyimi" work — wrapper-client pattern for un-codegen'd endpoints, reusable UI primitives, socket event pattern, contractor role plumbing.
+---
+
+- Sprint plan uses a **Görev N-A/B/C/D** numbering scheme per sprint (e.g. Sprint 2 = 2-A infra, 2-B contractor app, 2-C resident experience, 2-D admin panel). Each sub-task must stop and await explicit approval before the next starts.
+- When a backend route exists but isn't in the OpenAPI spec yet (so orval hasn't generated a client for it), write a hand-written wrapper file under `lib/api-client-react/src/generated/<domain>-extra.ts` following the existing `payments-extra.ts` pattern (typed DTOs + `customFetch`), and re-export it from `src/index.ts`. Never hand-edit the orval-generated `api.ts`/`api.schemas.ts`.
+  **Why:** keeps codegen as source of truth while unblocking mobile work; editing generated files would be silently overwritten on next `orval` run.
+- New Socket.IO event subscriptions in `SocketContext.tsx` must follow the existing `on<X>(handler) => unsubscribe` pattern (return `() => s.off(event, handler)`), and consumers must call the returned unsubscribe in a `useEffect` cleanup.
+  **Why:** existing consumers (`onNewMessage`, `onDashboardStatsUpdated`, `onSiteNotification`) rely on this shape; deviating breaks the established memory-leak-safety contract reviewed each sprint.
+- Reusable cross-module UI primitives (Timeline, ProgressCard, PhaseBadge, EmptyState, ErrorState, SectionHeader) live in `artifacts/mobile/components/ui/`, are token-driven via `useColors()`, and take generic/domain-agnostic props (e.g. `Timeline` takes `TimelineItem[]`, not construction-specific fields) so later sprints (Delivery, Announcements, Activity log) can reuse them without modification.
+- Adding a new mobile role (e.g. `contractor`) requires touching a small fixed set of places together or the role becomes unreachable: `UserRole` union in `AuthContext.tsx`, the `ROLES` array in `app/(auth)/login.tsx`, the switch in `login.tsx`'s post-login redirect, `app/index.tsx`'s role redirect switch, and registering the new `(group)` in the root `Stack` in `app/_layout.tsx`. Missing the login `ROLES` entry was caught by code review as a blocking gap even though routing existed.
+- Known pre-existing (not introduced by Sprint 2-A) mobile typecheck failures live in `app/(admin)/vendors.tsx`, `app/(resident)/index.tsx`, `app/(security)/packages.tsx`, and `hooks/useColors.ts` (a `Record<string,...>` cast issue) — confirmed via `git stash` diff comparison. Don't assume future red typecheck runs are caused by new work without checking `git stash`.

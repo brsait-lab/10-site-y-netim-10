@@ -6,43 +6,6 @@ datasource db {
   provider = "postgresql"
 }
 
-// ── SPRINT 2-B: CONSTRUCTION FOUNDATION ────────────────────────────────────────
-
-model ConstructionUpdate {
-  id          String    @id @default(uuid())
-  siteId      String    @map("site_id")
-  title       String
-  description String    @default("")
-  photoUrls   String[]  @map("photo_urls")
-  createdBy   String    @map("created_by")
-  cancelledAt DateTime? @map("cancelled_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-
-  @@index([siteId, createdAt(sort: Desc)])
-  @@index([siteId, cancelledAt])
-  @@map("construction_updates")
-}
-
-model ConstructionMilestone {
-  id          String    @id @default(uuid())
-  siteId      String    @map("site_id")
-  title       String
-  description String    @default("")
-  status      String    @default("planned")
-  dueDate     String?   @map("due_date")
-  completedAt DateTime? @map("completed_at")
-  createdBy   String    @map("created_by")
-  cancelledAt DateTime? @map("cancelled_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-
-  @@index([siteId, createdAt(sort: Desc)])
-  @@index([siteId, status])
-  @@index([siteId, cancelledAt])
-  @@map("construction_milestones")
-}
-
 // ── PHASE 2: SUBSCRIPTION & REVENUE ARCHITECTURE ──────────────────────────────
 
 model Plan {
@@ -57,6 +20,7 @@ model Plan {
   createdAt    DateTime @default(now()) @map("created_at")
 
   subscriptions Subscription[]
+  payments      SubscriptionPayment[]
 
   @@map("plans")
 }
@@ -66,6 +30,7 @@ model Subscription {
   siteId             String    @map("site_id")
   planId             String    @map("plan_id")
   status             String    @default("active")
+  paymentInterval    String    @default("monthly") @map("payment_interval")
   trialEndsAt        DateTime? @map("trial_ends_at")
   currentPeriodStart DateTime  @map("current_period_start")
   currentPeriodEnd   DateTime  @map("current_period_end")
@@ -75,11 +40,41 @@ model Subscription {
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  plan Plan @relation(fields: [planId], references: [id])
+  plan     Plan                  @relation(fields: [planId], references: [id])
+  payments SubscriptionPayment[]
 
   @@index([siteId, status])
   @@index([siteId, currentPeriodEnd])
   @@map("subscriptions")
+}
+
+// C8 — iyzico payment records
+model SubscriptionPayment {
+  id             String    @id @default(uuid())
+  siteId         String    @map("site_id")
+  planId         String    @map("plan_id")
+  subscriptionId String?   @map("subscription_id")
+  amount         Decimal   @db.Decimal(12, 2)
+  currency       String    @default("TRY")
+  status         String    @default("pending") // pending | success | failure | refunded
+  interval       String    @default("monthly") // monthly | yearly
+  providerToken  String?   @map("provider_token")
+  providerRef    String?   @map("provider_ref")
+  errorCode      String?   @map("error_code")
+  errorMessage   String?   @map("error_message")
+  periodStart    DateTime  @map("period_start")
+  periodEnd      DateTime  @map("period_end")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  plan         Plan          @relation(fields: [planId], references: [id])
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([siteId, createdAt(sort: Desc)])
+  @@index([subscriptionId])
+  @@index([providerToken])
+  @@index([providerRef])
+  @@map("subscription_payments")
 }
 
 // ── CORE MODELS ───────────────────────────────────────────────────────────────
@@ -96,6 +91,27 @@ model Site {
   iban           String?
   deletedAt      DateTime? @map("deleted_at")
   createdAt      DateTime  @default(now()) @map("created_at")
+
+  // ── Sprint 0: Yaşam Döngüsü ───────────────────────────────────────────────
+  // "sales" | "construction" | "delivery" | "living"
+  phase              String    @default("living")
+  contractorId       String?   @map("contractor_id")
+  expectedDeliveryAt DateTime? @map("expected_delivery_at")
+
+  // ── Sprint 0: Proje Marka Kimliği (Project Branding) ──────────────────────
+  logoUrl        String? @map("logo_url")
+  primaryColor   String? @map("primary_color")
+  coverImageUrl  String? @map("cover_image_url")
+  contactPhone   String? @map("contact_phone")
+  contactEmail   String? @map("contact_email")
+  contactWebsite String? @map("contact_website")
+
+  // ── Sprint 0: Site Şablonu (Site Template) ────────────────────────────────
+  // Örnek: { "blocks": [{"label":"A","floors":10,"unitsPerFloor":4}], "naming":"block-floor-unit" }
+  templateConfig    Json?    @map("template_config")
+  // Üretilen daire anahtarları: ["A-1-01", "A-1-02", ..., "C-8-04"]
+  // v2'de Unit tablosuna migrate edilir; unitKey string referanslar korunur.
+  generatedUnitKeys String[] @default([]) @map("generated_unit_keys")
 
   @@map("sites")
 }
@@ -141,6 +157,7 @@ model User {
   vendors            Vendor[]           @relation("VendorProfile")
   chatParticipations ChatParticipant[]  @relation("ChatParticipantUser")
   notificationReads  NotificationRead[] @relation("NotificationReadUser")
+  refreshTokens      RefreshToken[]
 
   @@index([siteId])
   @@index([siteId, deletedAt])
@@ -174,6 +191,10 @@ model Notification {
   siteId     String   @map("site_id")
   readBy     String[] @map("read_by")
   createdAt  DateTime @default(now()) @map("created_at")
+
+  // Sprint 0: Modül genişletme için esnek metadata (IoT, AI, gürültü analizi, vb.)
+  // Örnek: { "noiseType": "music", "week": 5, "deviceId": "sensor-42" }
+  metadata Json?
 
   reads NotificationRead[]
 
@@ -266,9 +287,27 @@ model PaymentAuditLog {
   createdAt       DateTime @default(now()) @map("created_at")
 
   @@index([siteId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
   @@index([paymentId])
   @@index([userPaymentId])
   @@map("payment_audit_logs")
+}
+
+// ── PHASE B TASK 1: Dashboard Aggregation ──────────────────────────────────
+
+model DashboardStats {
+  id                 String   @id @default(uuid())
+  siteId             String   @unique @map("site_id")
+  totalUsers         Int      @default(0) @map("total_users")
+  totalPayments      Int      @default(0) @map("total_payments")
+  paidPayments       Int      @default(0) @map("paid_payments")
+  pendingPayments    Int      @default(0) @map("pending_payments")
+  overduePayments    Int      @default(0) @map("overdue_payments")
+  totalExpenses      Int      @default(0) @map("total_expenses")
+  totalExpenseAmount Decimal  @default(0) @db.Decimal(14, 2) @map("total_expense_amount")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("dashboard_stats")
 }
 
 model Expense {
@@ -419,4 +458,86 @@ model VendorRequest {
   @@index([siteId, status])
   @@index([vendorId])
   @@map("vendor_requests")
+}
+
+// ── Refresh Token ─────────────────────────────────────────────────────────────
+model RefreshToken {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family    String    // token family — detect reuse attacks
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([token])
+  @@index([family])
+  @@map("refresh_tokens")
+}
+
+// ── SPRINT 0: LIFECYCLE MODULES ───────────────────────────────────────────────
+// Tüm modüller bağımsız, faz bazlı, requirePhase + requireFeature ile korunur.
+
+// ── Construction: İnşaat Güncelleme ──────────────────────────────────────────
+// mediaItems: genişletilebilir medya listesi (Sprint 1: image; v2: video)
+// Her öğe: { type: "image"|"video", url: string, thumbnailUrl?: string, caption?: string, durationSecs?: number }
+// photoUrls korunur (geriye dönük uyumluluk); yeni istemciler mediaItems kullanır.
+model ConstructionUpdate {
+  id          String    @id @default(uuid())
+  siteId      String    @map("site_id")
+  authorId    String    @map("author_id")
+  title       String
+  body        String
+  week        Int
+  photoUrls   String[]  @default([]) @map("photo_urls")
+  mediaItems  Json[]    @default([]) @map("media_items")
+  isPublished Boolean   @default(false) @map("is_published")
+  publishedAt DateTime? @map("published_at")
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([siteId, week(sort: Desc)])
+  @@index([siteId, isPublished])
+  @@index([siteId, deletedAt])
+  @@map("construction_updates")
+}
+
+// ── Construction: Kilometre Taşı ──────────────────────────────────────────────
+model ConstructionMilestone {
+  id          String    @id @default(uuid())
+  siteId      String    @map("site_id")
+  title       String
+  isCompleted Boolean   @default(false) @map("is_completed")
+  completedAt DateTime? @map("completed_at")
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([siteId, order])
+  @@map("construction_milestones")
+}
+
+// ── Delivery: Dijital Teslim Dosyası ─────────────────────────────────────────
+// v2'de MeterReading, WarrantyDocument, DeliveryProtocol ayrı tablolar olarak eklenir.
+// unitKey → Site.generatedUnitKeys içindeki bir değer.
+// v2 migration: generatedUnitKeys → Unit tablosu; unitKey string → Unit.key FK.
+model DeliveryFile {
+  id         String    @id @default(uuid())
+  siteId     String    @map("site_id")
+  unitKey    String    @map("unit_key")
+  userId     String?   @map("user_id")
+  status     String    @default("pending") // "pending" | "signed" | "disputed"
+  signedAt   DateTime? @map("signed_at")
+  signerIp   String?   @map("signer_ip")
+  notes      String?
+  fileUrl    String?   @map("file_url")
+  deletedAt  DateTime? @map("deleted_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@unique([siteId, unitKey])
+  @@index([siteId, status])
+  @@index([userId])
+  @@index([siteId, deletedAt])
+  @@map("delivery_files")
 }

@@ -1,0 +1,295 @@
+# Ürün Yol Haritası (Master Roadmap)
+
+Sprint mantığıyla ilerleyeceğiz.
+
+Her sprint sonunda:
+
+* Sistem tamamen çalışır durumda kalacak.
+* Build başarılı olacak.
+* API bozulmayacak.
+* Mobile uygulama çalışacak.
+* Web uyumluluğu korunacak.
+* Teknik rapor hazırlanacak.
+* Kod okunabilir ve modüler olacak.
+* Audit Log korunacak.
+* Soft Delete mantığı korunacak.
+* Güvenlik kontrolleri her sprint sonunda tekrar yapılacak.
+
+---
+
+# Sprint 2 — Construction Experience
+
+Amaç:
+İnşaat modülünü kullanıcıların gerçekten kullanabileceği seviyeye getirmek.
+
+Yapılacaklar:
+
+* Contractor Dashboard
+* Resident Construction Dashboard
+* Timeline UI
+* Haftalık güncelleme ekranı
+* Fotoğraf galerisi
+* Video desteği
+* "Bu hafta sahada" bölümü
+* Milestone görsel ilerleme ekranı
+* İnşaat ilerleme yüzdesi
+* Timeline filtreleri
+* Gerçek tarih gösterimi
+* Timeline kategori sistemi
+* Okundu bilgisi altyapısı
+* Progress History altyapısı
+* Media sıralama sistemi
+* Web uyumluluğu
+
+---
+
+# Sprint 3 — Push Notification Platform
+
+Amaç:
+Tüm bildirimlerin gerçek cihazlara ulaşması.
+
+Yapılacaklar:
+
+* Expo Push Token kaydı
+* Push token yenileme
+* Bildirim tercihleri
+* Bildirim kategorileri
+* Sesli bildirim desteği
+* Sessiz bildirim desteği
+* Kritik bildirim desteği
+* Push teslim raporları
+* Push retry sistemi
+* Offline teslim mantığı
+
+---
+
+# Sprint 4 — Gürültü Bildirim Sistemi
+
+Amaç:
+Rakiplerden ayrışacak ilk büyük özellik.
+
+Yapılacaklar:
+
+* Daire seçimi
+* Komşu seçimi
+* Anonim gönderim
+* Sesli push bildirimi
+* Yönetim paneli
+* Gürültü geçmişi
+* Tekrarlayan şikayet analizi
+* İstatistik ekranı
+* Spam koruması
+* Günlük limit
+* Kanıt fotoğrafı desteği
+* Kanıt video desteği
+
+---
+
+# Sprint 5 — Delivery Platform
+
+Amaç:
+İnşaattan yaşam fazına geçiş.
+
+Yapılacaklar:
+
+* Teslim Dashboard
+* Dijital imza
+* Teslim belgeleri
+* Eksik listesi
+* Daire teslim süreci
+* Teslim geçmişi
+* İmzalanan belgeler
+* Teslim bildirimleri
+* Socket.IO senkronizasyonu
+
+---
+
+# Sprint 6 — Site Yönetim Platformu
+
+Amaç:
+Mevcut modüllerin tamamlanması.
+
+Yapılacaklar:
+
+* Aidat sistemi
+* Gider sistemi
+* Kargo sistemi
+* Duyuru sistemi
+* Mesajlaşma
+* Esnaf modülü
+* Güvenlik modülü
+* QR ziyaretçi sistemi
+* Yönetici Dashboard
+* Rapor ekranları
+
+---
+
+# Sprint 7 — Akıllı Site
+
+Amaç:
+Platformu rakiplerinden ayıracak özellikler.
+
+Yapılacaklar:
+
+* Yapay zeka destekli yönetim
+* Akıllı raporlar
+* Tahmini gider analizi
+* Tahmini aidat analizi
+* Gürültü analizi
+* Otomatik öneriler
+* Yönetici asistanı
+* Chat destek sistemi
+
+---
+
+# Sprint 8 — Web Platformu
+
+Amaç:
+Mobil ile birebir çalışan web platformu.
+
+Yapılacaklar:
+
+* Responsive Dashboard
+* Yönetim paneli
+* Contractor paneli
+* Resident paneli
+* Merchant paneli
+* Security paneli
+* Bildirim merkezi
+* Chat sistemi
+* Gerçek zamanlı Socket desteği
+
+---
+
+# Sprint 9 — Reklam ve Gelir Modeli
+
+Amaç:
+Platformun gelir üretmeye başlaması.
+
+Yapılacaklar:
+
+* Reklam altyapısı
+* Sponsor alanları
+* Esnaf reklamları
+* Kampanyalar
+* Premium üyelik
+* Premium site özellikleri
+* Sponsor bildirimleri
+
+Reklam sistemi şu kurallara uymalı:
+
+* Kullanıcı deneyimini bozmayacak.
+* KVKK uyumlu olacak.
+* Reklamlar hedeflenebilir olacak.
+* Yönetim tarafından kontrol edilebilecek.
+
+---
+
+# Sprint 10 — İnşaat Satış Platformu
+
+Amaç:
+Henüz yaşam başlamadan uygulamanın kullanılabilmesi.
+
+Fazlar:
+
+sales
+construction
+delivery
+living
+
+Yapılacaklar:
+
+* Proje tanıtım ekranı
+* Satış ofisi paneli
+* Alıcı paneli
+* Daire durumu
+* İnşaat ilerlemesi
+* Ödeme planı
+* Teslim tarihi
+* Belgeler
+* Push bildirimleri
+
+Site teslim edildiğinde hiçbir veri kaybolmadan otomatik olarak Living fazına geçilecek.
+
+---
+
+# Sprint 11 — Dijital Yaşam Platformu
+
+Amaç:
+Platformu sadece site yönetimi olmaktan çıkarmak.
+
+Yapılacaklar:
+
+* Ortak pazar
+* Komşudan komşuya satış
+* İkinci el pazarı
+* Hizmet pazarı
+* Etkinlikler
+* Rezervasyon sistemi
+* Ortak alan rezervasyonu
+* Misafir yönetimi
+* Oylama sistemi
+* Anket sistemi
+
+---
+
+# Sprint 12 — Enterprise
+
+Amaç:
+Çoklu site yönetimi.
+
+Yapılacaklar:
+
+* Çoklu proje
+* Çoklu site
+* Çoklu contractor
+* Çoklu yönetim
+* Çoklu şirket
+* Rol bazlı yetkiler
+* Kurumsal Dashboard
+* Merkezi raporlama
+
+---
+
+# Sprint 13 — Ticari Sürüm (v1.0)
+
+Yapılacaklar:
+
+* Performans optimizasyonu
+* Güvenlik testi
+* KVKK denetimi
+* Yedekleme
+* Monitoring
+* Analytics
+* Crash reporting
+* Dokümantasyon
+* Play Store
+* App Store
+* Web Production
+
+---
+
+# Geliştirme Kuralları
+
+Her sprint boyunca:
+
+* Mevcut sistemi bozma.
+* Kod tekrarından kaçın.
+* Servisleri yeniden kullan.
+* Güvenlikten ödün verme.
+* Audit Log kullan.
+* Soft Delete kullan.
+* Socket.IO entegrasyonunu koru.
+* Push Notification sistemini bozma.
+* API kontratını koru.
+* Web ve mobil uyumluluğunu birlikte geliştir.
+* KVKK ve veri güvenliğini her yeni modülde dikkate al.
+* Kod yazmadan önce mimariyi değerlendir.
+* Her sprint sonunda teknik rapor hazırla.
+* Gerektiğinde yeni sprint önerileri sun, ancak mevcut sprint tamamlanmadan sonraki sprinti geliştirmeye başlama.
+
+Bu ürünün nihai hedefi yalnızca bir site yönetim uygulaması değildir.
+
+Hedefimiz;
+
+Satış → İnşaat → Teslim → Yaşam döngüsünü tek platformdan yöneten, uzun yıllar geliştirilebilecek, modüler, güvenli ve ticari olarak ölçeklenebilir bir SaaS platformu oluşturmaktır.

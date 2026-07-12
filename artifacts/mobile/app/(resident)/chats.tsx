@@ -180,6 +180,13 @@ export default function ResidentChatsScreen() {
             <Feather name="message-circle" size={44} color={colors.mutedForeground} />
             <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Aktif sohbet yok</Text>
             <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>Yönetici veya güvenlik ile iletişim başlatın</Text>
+            <Pressable
+              onPress={() => setShowModal(true)}
+              style={{ backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12, marginTop: 8, flexDirection: "row", alignItems: "center", gap: 8 }}
+            >
+              <Feather name="plus" size={16} color="#fff" />
+              <Text style={{ color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 14 }}>Yeni Sohbet Başlat</Text>
+            </Pressable>
           </View>
         )}
         {tab === "closed" && closedChats.length === 0 && (
@@ -263,7 +270,7 @@ export default function ResidentChatsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { paddingHorizontal: 16, gap: 12, paddingBottom: 0, backgroundColor: "white" },
+  header: { paddingHorizontal: 16, gap: 12, paddingBottom: 0 },
   headerTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { fontSize: 22, fontFamily: "Inter_700Bold" },
   newBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8 },

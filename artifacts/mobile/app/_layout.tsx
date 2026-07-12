@@ -5,7 +5,6 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 import { Stack } from "expo-router";
@@ -13,19 +12,35 @@ import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/context/AuthContext";
 import { DataProvider } from "@/context/DataContext";
+import { getAccessToken } from "@/lib/tokenStore";
+import { SocketProvider } from "@/context/SocketContext";
 
 SplashScreen.preventAutoHideAsync();
 
-const domain = process.env.EXPO_PUBLIC_DOMAIN;
-if (domain) {
-  setBaseUrl(`https://${domain}`);
+if (Platform.OS === "web") {
+  // Web: relative URLs — Metro proxies /api/* to the API server (localhost:3000)
+  setBaseUrl("");
+} else {
+  // Native (iOS/Android): use explicit API URL env var or fall back to domain
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  if (apiUrl) {
+    setBaseUrl(apiUrl);
+  } else if (domain) {
+    setBaseUrl(`https://${domain}`);
+  }
 }
-setAuthTokenGetter(() => AsyncStorage.getItem("siteapp_token"));
+
+// Use SecureStore-backed token getter (Keychain on iOS, Keystore on Android).
+// The refresh interceptor in customFetch updates SecureStore automatically, so
+// this getter will always return the latest valid access token.
+setAuthTokenGetter(getAccessToken);
 
 const queryClient = new QueryClient();
 
@@ -38,6 +53,7 @@ function RootLayoutNav() {
       <Stack.Screen name="(resident)" />
       <Stack.Screen name="(security)" />
       <Stack.Screen name="(merchant)" />
+      <Stack.Screen name="(contractor)" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
     </Stack>
@@ -68,7 +84,9 @@ export default function RootLayout() {
             <KeyboardProvider>
               <AuthProvider>
                 <DataProvider>
-                  <RootLayoutNav />
+                  <SocketProvider>
+                    <RootLayoutNav />
+                  </SocketProvider>
                 </DataProvider>
               </AuthProvider>
             </KeyboardProvider>

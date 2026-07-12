@@ -22,6 +22,7 @@ import {
   getExpenses as apiGetExpenses,
   createExpense as apiCreateExpense,
   deleteExpense as apiDeleteExpense,
+  getDashboardStats as apiGetDashboardStats,
   type NotificationDto,
   type PaymentDto,
   type UserPaymentDto,
@@ -30,9 +31,12 @@ import {
   type ChatDto,
   type ExpenseDto,
   type CreateExpenseRequest,
+  type DashboardStatsDto,
 } from "@workspace/api-client-react";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
+
+export type { DashboardStatsDto };
 
 export type NotificationType =
   | "noise"
@@ -61,6 +65,9 @@ interface DataContextType {
   chats: Chat[];
   unreadCount: number;
   pendingApprovalCount: number;
+  dashboardStats: DashboardStatsDto | null;
+  loading: boolean;
+  loadError: string | null;
   sendNotification: (data: Omit<AppNotification, "id" | "createdAt" | "readBy">) => Promise<void>;
   markNotificationRead: (notificationId: string) => Promise<void>;
   createPayment: (data: Omit<Payment, "id" | "createdAt">) => Promise<void>;
@@ -94,18 +101,26 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
+  const [dashboardStats, setDashboardStats] = useState<DashboardStatsDto | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
+    setLoading(true);
+    setLoadError(null);
+    const isMerchant = user.role === "merchant";
+    const isSecurity = user.role === "security";
     try {
-      const [n, p, up, m, pk, ch, ex] = await Promise.all([
+      const [n, p, up, m, pk, ch, ex, ds] = await Promise.all([
         getNotifications(),
-        getPayments(),
-        getUserPayments(),
-        getMessages({}),
-        getPackages(),
+        (isMerchant || isSecurity) ? Promise.resolve([]) : getPayments(),
+        (isMerchant || isSecurity) ? Promise.resolve([]) : getUserPayments(),
+        isMerchant ? Promise.resolve([]) : getMessages({}),
+        isMerchant ? Promise.resolve([]) : getPackages(),
         getChats(),
-        user.role !== "security" ? apiGetExpenses() : Promise.resolve([]),
+        (!isMerchant && !isSecurity) ? apiGetExpenses() : Promise.resolve([]),
+        user.role === "admin" ? apiGetDashboardStats() : Promise.resolve(null),
       ]);
       setNotifications(n as AppNotification[]);
       setPayments(p as Payment[]);
@@ -114,8 +129,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setPackages(pk as Package[]);
       setChats(ch as Chat[]);
       setExpenses(ex as Expense[]);
-    } catch {
-      // ignore load errors silently
+      if (ds) setDashboardStats(ds as DashboardStatsDto);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Veriler yüklenemedi";
+      setLoadError(msg);
+    } finally {
+      setLoading(false);
     }
   }, [user]);
 
@@ -262,6 +281,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         chats,
         unreadCount,
         pendingApprovalCount,
+        dashboardStats,
+        loading,
+        loadError,
         sendNotification,
         markNotificationRead,
         createPayment,

@@ -1,0 +1,26 @@
+{
+  "cli": {
+    "version": ">= 16.0.0"
+  },
+  "build": {
+    "preview": {
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://7ec17bb3-f2c6-4741-bea1-157ba6ea4cc2-00-vagrrcjde2bc.sisko.replit.dev"
+      }
+    },
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://7ec17bb3-f2c6-4741-bea1-157ba6ea4cc2-00-vagrrcjde2bc.sisko.replit.dev"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

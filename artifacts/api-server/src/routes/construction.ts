@@ -1,288 +1,552 @@
+/**
+ * Construction Routes — İnşaat Modülü (Sprint 1)
+ *
+ * Mimari kurallar:
+ *   - Soft Delete:  ConstructionUpdate.deletedAt ile silinir; GET'ler deletedAt:null filtreler
+ *   - Audit Log:    POST/PATCH/DELETE işlemleri PaymentAuditLog'a yazılır
+ *   - Push Notif:   Update yayınlanınca tüm residentlere bildirim gider (NotificationService)
+ *   - Socket.IO:    Anahtar olaylar site odası üzerinden gerçek zamanlı iletilir
+ *   - Media:        mediaItems JSON[] — {type:"image"|"video", url, thumbnailUrl?, caption?}
+ *                   photoUrls korunur (geriye dönük uyumluluk)
+ *
+ * Faz koruması:  requirePhase("construction")  — yazma işlemleri
+ * Rol koruması:  requireRole / blockRoles
+ *
+ * Endpoints:
+ *   GET    /construction/updates           — zaman tüneli listesi (paginated, soft-delete filtered)
+ *   POST   /construction/updates           — yeni güncelleme oluştur
+ *   PATCH  /construction/updates/:id       — güncelle / yayınla
+ *   DELETE /construction/updates/:id       — soft delete
+ *
+ *   GET    /construction/milestones        — milestone listesi (sıralı)
+ *   POST   /construction/milestones        — yeni milestone
+ *   PATCH  /construction/milestones/:id    — tamamlandı işaretle / düzenle
+ *   DELETE /construction/milestones/:id    — hard delete
+ *
+ *   GET    /construction/progress          — özet ilerleme (tüm fazlarda okunabilir)
+ */
+
 import { Router, Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, AuthRequest } from "../middlewares/requireAuth.js";
-import { blockRoles } from "../middlewares/requireRole.js";
-import { requireActiveSubscription } from "../middlewares/requireActiveSubscription.js";
+import { requireRole, blockRoles } from "../middlewares/requireRole.js";
+import { requirePhase } from "../middlewares/requirePhase.js";
+import { requireContractorSite } from "../middlewares/requireContractorSite.js";
 import { addAuditLog } from "../lib/audit.js";
+import { notificationService } from "../services/NotificationService.js";
+import { getIO } from "../lib/wsState.js";
+import { logger } from "../lib/logger.js";
 
 const router = Router();
-const DEFAULT_LIMIT = 200;
-const MAX_LIMIT = 500;
 
-const MILESTONE_STATUSES = ["planned", "in_progress", "completed", "cancelled"] as const;
-
-function parsePagination(req: Request): { limit: number; offset: number } {
-  const rawLimit = parseInt((req.query["limit"] as string) ?? "", 10);
-  const rawOffset = parseInt((req.query["offset"] as string) ?? "0", 10);
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, MAX_LIMIT) : DEFAULT_LIMIT;
-  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
-  return { limit, offset };
+// ── MediaItem tipi (ileride video için genişletilebilir) ──────────────────────
+interface MediaItem {
+  type: "image" | "video";
+  url: string;
+  thumbnailUrl?: string;
+  caption?: string;
+  durationSecs?: number; // video için
 }
 
-function toConstructionUpdateDto(u: {
-  id: string; siteId: string; title: string; description: string;
-  photoUrls: string[]; createdBy: string; cancelledAt: Date | null;
-  createdAt: Date; updatedAt: Date;
-}) {
-  return {
-    id: u.id,
-    siteId: u.siteId,
-    title: u.title,
-    description: u.description,
-    photoUrls: u.photoUrls,
-    createdBy: u.createdBy,
-    cancelledAt: u.cancelledAt?.toISOString() ?? null,
-    createdAt: u.createdAt.toISOString(),
-    updatedAt: u.updatedAt.toISOString(),
-  };
+/** mediaItems içindeki image kayıtlarından geriye dönük photoUrls üretir */
+function extractPhotoUrls(items: MediaItem[]): string[] {
+  return items.filter((m) => m.type === "image").map((m) => m.url);
 }
 
-function toConstructionMilestoneDto(m: {
-  id: string; siteId: string; title: string; description: string;
-  status: string; dueDate: string | null; completedAt: Date | null;
-  createdBy: string; cancelledAt: Date | null; createdAt: Date; updatedAt: Date;
-}) {
-  return {
-    id: m.id,
-    siteId: m.siteId,
-    title: m.title,
-    description: m.description,
-    status: m.status,
-    dueDate: m.dueDate ?? undefined,
-    completedAt: m.completedAt?.toISOString() ?? null,
-    createdBy: m.createdBy,
-    cancelledAt: m.cancelledAt?.toISOString() ?? null,
-    createdAt: m.createdAt.toISOString(),
-    updatedAt: m.updatedAt.toISOString(),
-  };
+/** photoUrls dizisini MediaItem formatına çevirir */
+function photoUrlsToMediaItems(urls: string[]): MediaItem[] {
+  return urls.map((url) => ({ type: "image" as const, url }));
 }
 
-// ── ConstructionUpdate ──────────────────────────────────────────────────────
+// ─── Progress özeti (sales + tüm fazlarda okunabilir) ────────────────────────
+router.get(
+  "/construction/progress",
+  requireAuth,
+  requirePhase("sales", "construction", "delivery", "living"),
+  async (req: Request, res: Response) => {
+    const { siteId } = (req as AuthRequest).authUser;
 
-router.get("/construction/updates", requireAuth, async (req: Request, res: Response) => {
-  const { siteId } = (req as AuthRequest).authUser;
-  const includeCancelled = req.query["includeCancelled"] === "true";
-  const { limit, offset } = parsePagination(req);
+    const [milestones, latestUpdate] = await Promise.all([
+      prisma.constructionMilestone.findMany({
+        where: { siteId },
+        orderBy: { order: "asc" },
+        select: { id: true, title: true, isCompleted: true, completedAt: true, order: true },
+      }),
+      prisma.constructionUpdate.findFirst({
+        where: { siteId, isPublished: true, deletedAt: null },
+        orderBy: { week: "desc" },
+        select: { id: true, title: true, week: true, publishedAt: true },
+      }),
+    ]);
 
-  const rows = await prisma.constructionUpdate.findMany({
-    where: {
+    const total = milestones.length;
+    const completed = milestones.filter((m) => m.isCompleted).length;
+    const progressPercent = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+    res.json({
+      progressPercent,
+      completedMilestones: completed,
+      totalMilestones: total,
+      milestones,
+      latestUpdate: latestUpdate ?? null,
+    });
+  },
+);
+
+// ─── Updates: Zaman tüneli listesi ───────────────────────────────────────────
+// Timeline mantığı: haftaya göre DESC sıralı, sayfalandırılmış, soft-delete filtered
+router.get(
+  "/construction/updates",
+  requireAuth,
+  blockRoles("security", "merchant"),
+  requireContractorSite(),
+  requirePhase("construction", "delivery", "living"),
+  async (req: Request, res: Response) => {
+    const { siteId, role } = (req as AuthRequest).authUser;
+    const page = Math.max(1, parseInt(String(req.query["page"] ?? "1")));
+    const limit = Math.min(50, Math.max(1, parseInt(String(req.query["limit"] ?? "20"))));
+
+    // Sakinler yalnızca yayınlanmış güncellemeleri görür
+    const publishedOnly = role === "resident";
+
+    const where = {
       siteId,
-      ...(!includeCancelled ? { cancelledAt: null } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    skip: offset,
-  });
-  res.json(rows.map(toConstructionUpdateDto));
-});
+      deletedAt: null,
+      ...(publishedOnly ? { isPublished: true } : {}),
+    };
 
+    const [updates, total] = await Promise.all([
+      prisma.constructionUpdate.findMany({
+        where,
+        orderBy: { week: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.constructionUpdate.count({ where }),
+    ]);
+
+    res.json({ updates, total, page, limit, hasMore: page * limit < total });
+  },
+);
+
+// ─── Updates: Yeni güncelleme oluştur ────────────────────────────────────────
 router.post(
   "/construction/updates",
   requireAuth,
-  blockRoles("merchant", "resident", "security"),
-  requireActiveSubscription(),
+  requireRole("contractor", "admin"),
+  requireContractorSite(),
+  requirePhase("construction"),
   async (req: Request, res: Response) => {
-    const { userId: createdBy, siteId } = (req as AuthRequest).authUser;
-    const body = req.body as { title?: string; description?: string; photoUrls?: string[] };
+    const { siteId, userId } = (req as AuthRequest).authUser;
 
-    if (!body.title || !body.title.trim()) {
-      res.status(400).json({ message: "title gereklidir." });
+    const { title, body, week, photoUrls, mediaItems, isPublished } = req.body as {
+      title?: string;
+      body?: string;
+      week?: number;
+      photoUrls?: string[];
+      mediaItems?: MediaItem[];
+      isPublished?: boolean;
+    };
+
+    if (!title?.trim() || !body?.trim() || !week) {
+      res.status(400).json({ message: "title, body ve week alanları zorunludur." });
       return;
     }
-    if (body.photoUrls !== undefined && !Array.isArray(body.photoUrls)) {
-      res.status(400).json({ message: "photoUrls bir dizi olmalıdır." });
-      return;
-    }
+
+    // mediaItems önceliklidir; yoksa photoUrls'den dönüştür
+    const resolvedMediaItems: MediaItem[] =
+      mediaItems ?? (photoUrls ? photoUrlsToMediaItems(photoUrls) : []);
+    const resolvedPhotoUrls = extractPhotoUrls(resolvedMediaItems);
+
+    const now = new Date();
+    const publishing = isPublished === true;
 
     const update = await prisma.constructionUpdate.create({
       data: {
         siteId,
-        title: body.title.trim(),
-        description: body.description ?? "",
-        photoUrls: body.photoUrls ?? [],
-        createdBy,
+        authorId: userId,
+        title: title.trim(),
+        body: body.trim(),
+        week,
+        photoUrls: resolvedPhotoUrls,
+        mediaItems: resolvedMediaItems as object[],
+        isPublished: publishing,
+        publishedAt: publishing ? now : null,
       },
     });
 
+    // Audit log
     await addAuditLog({
       siteId,
-      action: "construction_update_created",
-      performedBy: createdBy,
-      note: `İnşaat güncellemesi: ${update.title}`,
+      action: publishing ? "construction_update_created_published" : "construction_update_created",
+      performedBy: userId,
+      note: `Hafta ${week}: "${title.trim()}"`,
     });
 
-    res.status(201).json(toConstructionUpdateDto(update));
+    // Socket.IO — anlık bildirim
+    const io = getIO();
+    if (io) {
+      io.to(`site:${siteId}`).emit("construction:update_created", {
+        siteId,
+        updateId: update.id,
+        week,
+        title: update.title,
+        isPublished: update.isPublished,
+        createdAt: update.createdAt.toISOString(),
+      });
+    }
+
+    // Push notification — yayınlanarak oluşturulduysa hemen gönder
+    if (publishing) {
+      try {
+        await notificationService.send({
+          siteId,
+          type: "construction_update",
+          title: `📍 Hafta ${week} — İnşaat Güncellemesi`,
+          message: update.title,
+          fromUserId: userId,
+          fromName: "Müteahhit",
+          toRoles: ["resident"],
+          toUserIds: [],
+        });
+      } catch (err) {
+        logger.warn({ err, updateId: update.id }, "[CONSTRUCTION] Push notification gönderilemedi");
+      }
+    }
+
+    res.status(201).json(update);
   },
 );
 
+// ─── Updates: Güncelle / yayınla ─────────────────────────────────────────────
+router.patch(
+  "/construction/updates/:id",
+  requireAuth,
+  requireRole("contractor", "admin"),
+  requireContractorSite(),
+  requirePhase("construction"),
+  async (req: Request, res: Response) => {
+    const { siteId, userId } = (req as AuthRequest).authUser;
+    const { id } = req.params as { id: string };
+
+    const existing = await prisma.constructionUpdate.findUnique({ where: { id } });
+    if (!existing || existing.siteId !== siteId || existing.deletedAt !== null) {
+      res.status(404).json({ message: "Güncelleme bulunamadı." });
+      return;
+    }
+
+    const { title, body, week, photoUrls, mediaItems, isPublished } = req.body as {
+      title?: string;
+      body?: string;
+      week?: number;
+      photoUrls?: string[];
+      mediaItems?: MediaItem[];
+      isPublished?: boolean;
+    };
+
+    // mediaItems güncelleniyorsa photoUrls'u senkronize et
+    let resolvedMediaItems: MediaItem[] | undefined;
+    let resolvedPhotoUrls: string[] | undefined;
+    if (mediaItems !== undefined) {
+      resolvedMediaItems = mediaItems;
+      resolvedPhotoUrls = extractPhotoUrls(mediaItems);
+    } else if (photoUrls !== undefined) {
+      resolvedPhotoUrls = photoUrls;
+      resolvedMediaItems = photoUrlsToMediaItems(photoUrls);
+    }
+
+    const wasPublished = existing.isPublished;
+    const nowPublishing = isPublished === true && !wasPublished;
+    const nowUnpublishing = isPublished === false && wasPublished;
+    const now = new Date();
+
+    const updated = await prisma.constructionUpdate.update({
+      where: { id },
+      data: {
+        ...(title !== undefined ? { title: title.trim() } : {}),
+        ...(body !== undefined ? { body: body.trim() } : {}),
+        ...(week !== undefined ? { week } : {}),
+        ...(resolvedPhotoUrls !== undefined ? { photoUrls: resolvedPhotoUrls } : {}),
+        ...(resolvedMediaItems !== undefined ? { mediaItems: resolvedMediaItems as object[] } : {}),
+        ...(isPublished !== undefined ? { isPublished } : {}),
+        ...(nowPublishing ? { publishedAt: now } : {}),
+        ...(nowUnpublishing ? { publishedAt: null } : {}),
+      },
+    });
+
+    // Audit log
+    const action = nowPublishing
+      ? "construction_update_published"
+      : nowUnpublishing
+        ? "construction_update_unpublished"
+        : "construction_update_edited";
+
+    await addAuditLog({
+      siteId,
+      action,
+      performedBy: userId,
+      note: `Güncelleme #${id} — Hafta ${existing.week}: "${existing.title}"`,
+    });
+
+    // Socket.IO
+    const io = getIO();
+    if (io) {
+      const event = nowPublishing ? "construction:update_published" : "construction:update_updated";
+      io.to(`site:${siteId}`).emit(event, {
+        siteId,
+        updateId: updated.id,
+        week: updated.week,
+        title: updated.title,
+        isPublished: updated.isPublished,
+        updatedAt: now.toISOString(),
+      });
+    }
+
+    // Push notification — yayınlanınca resident'lara bildir
+    if (nowPublishing) {
+      try {
+        await notificationService.send({
+          siteId,
+          type: "construction_update",
+          title: `📍 Hafta ${updated.week} — İnşaat Güncellemesi`,
+          message: updated.title,
+          fromUserId: userId,
+          fromName: "Müteahhit",
+          toRoles: ["resident"],
+          toUserIds: [],
+        });
+      } catch (err) {
+        logger.warn({ err, updateId: updated.id }, "[CONSTRUCTION] Push notification gönderilemedi");
+      }
+    }
+
+    res.json(updated);
+  },
+);
+
+// ─── Updates: Soft Delete ─────────────────────────────────────────────────────
 router.delete(
   "/construction/updates/:id",
   requireAuth,
-  blockRoles("merchant", "resident", "security"),
+  requireRole("contractor", "admin"),
+  requireContractorSite(),
+  requirePhase("construction"),
   async (req: Request, res: Response) => {
-    const { id } = req.params as { id: string };
     const { siteId, userId } = (req as AuthRequest).authUser;
+    const { id } = req.params as { id: string };
 
-    const update = await prisma.constructionUpdate.findUnique({ where: { id } });
-    if (!update || update.siteId !== siteId) {
-      res.status(404).json({ message: "Kayıt bulunamadı." });
-      return;
-    }
-    if (update.cancelledAt) {
-      res.status(400).json({ message: "Bu kayıt zaten silinmiş." });
+    const existing = await prisma.constructionUpdate.findUnique({ where: { id } });
+    if (!existing || existing.siteId !== siteId || existing.deletedAt !== null) {
+      res.status(404).json({ message: "Güncelleme bulunamadı." });
       return;
     }
 
-    const cancelled = await prisma.constructionUpdate.update({
+    await prisma.constructionUpdate.update({
       where: { id },
-      data: { cancelledAt: new Date() },
+      data: { deletedAt: new Date() },
     });
 
+    // Audit log
     await addAuditLog({
       siteId,
-      action: "construction_update_cancelled",
+      action: "construction_update_deleted",
       performedBy: userId,
-      note: `İnşaat güncellemesi iptal: ${update.title}`,
+      note: `Güncelleme silindi — Hafta ${existing.week}: "${existing.title}"`,
     });
 
-    res.json(toConstructionUpdateDto(cancelled));
+    // Socket.IO — bağlı istemcilerin listeden kaldırmasını sağla
+    const io = getIO();
+    if (io) {
+      io.to(`site:${siteId}`).emit("construction:update_deleted", {
+        siteId,
+        updateId: id,
+        deletedAt: new Date().toISOString(),
+      });
+    }
+
+    res.json({ message: "Güncelleme silindi." });
   },
 );
 
-// ── ConstructionMilestone ───────────────────────────────────────────────────
+// ─── Milestones: Liste ────────────────────────────────────────────────────────
+router.get(
+  "/construction/milestones",
+  requireAuth,
+  blockRoles("security", "merchant"),
+  requireContractorSite(),
+  requirePhase("sales", "construction", "delivery", "living"),
+  async (req: Request, res: Response) => {
+    const { siteId } = (req as AuthRequest).authUser;
 
-router.get("/construction/milestones", requireAuth, async (req: Request, res: Response) => {
-  const { siteId } = (req as AuthRequest).authUser;
-  const includeCancelled = req.query["includeCancelled"] === "true";
-  const status = req.query["status"] as string | undefined;
-  const { limit, offset } = parsePagination(req);
+    const milestones = await prisma.constructionMilestone.findMany({
+      where: { siteId },
+      orderBy: { order: "asc" },
+    });
 
-  const rows = await prisma.constructionMilestone.findMany({
-    where: {
-      siteId,
-      ...(!includeCancelled ? { cancelledAt: null } : {}),
-      ...(status ? { status } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    skip: offset,
-  });
-  res.json(rows.map(toConstructionMilestoneDto));
-});
+    res.json(milestones);
+  },
+);
 
+// ─── Milestones: Yeni oluştur ─────────────────────────────────────────────────
 router.post(
   "/construction/milestones",
   requireAuth,
-  blockRoles("merchant", "resident", "security"),
-  requireActiveSubscription(),
+  requireRole("admin", "contractor"),
+  requireContractorSite(),
+  requirePhase("construction"),
   async (req: Request, res: Response) => {
-    const { userId: createdBy, siteId } = (req as AuthRequest).authUser;
-    const body = req.body as { title?: string; description?: string; dueDate?: string };
+    const { siteId, userId } = (req as AuthRequest).authUser;
 
-    if (!body.title || !body.title.trim()) {
-      res.status(400).json({ message: "title gereklidir." });
+    const { title, order } = req.body as { title?: string; order?: number };
+
+    if (!title?.trim()) {
+      res.status(400).json({ message: "title alanı zorunludur." });
       return;
     }
 
+    let nextOrder = order;
+    if (nextOrder === undefined) {
+      const last = await prisma.constructionMilestone.findFirst({
+        where: { siteId },
+        orderBy: { order: "desc" },
+        select: { order: true },
+      });
+      nextOrder = (last?.order ?? -1) + 1;
+    }
+
     const milestone = await prisma.constructionMilestone.create({
-      data: {
-        siteId,
-        title: body.title.trim(),
-        description: body.description ?? "",
-        dueDate: body.dueDate ?? null,
-        createdBy,
-      },
+      data: { siteId, title: title.trim(), order: nextOrder },
     });
 
     await addAuditLog({
       siteId,
       action: "construction_milestone_created",
-      performedBy: createdBy,
-      note: `Kilometre taşı: ${milestone.title}`,
+      performedBy: userId,
+      note: `Kilometre taşı oluşturuldu: "${title.trim()}"`,
     });
 
-    res.status(201).json(toConstructionMilestoneDto(milestone));
+    const io = getIO();
+    if (io) {
+      io.to(`site:${siteId}`).emit("construction:milestone_created", {
+        siteId,
+        milestoneId: milestone.id,
+        title: milestone.title,
+        order: milestone.order,
+      });
+    }
+
+    res.status(201).json(milestone);
   },
 );
 
+// ─── Milestones: Güncelle / tamamlandı işaretle ───────────────────────────────
 router.patch(
   "/construction/milestones/:id",
   requireAuth,
-  blockRoles("merchant", "resident", "security"),
+  requireRole("admin", "contractor"),
+  requireContractorSite(),
+  requirePhase("construction"),
   async (req: Request, res: Response) => {
-    const { id } = req.params as { id: string };
     const { siteId, userId } = (req as AuthRequest).authUser;
-    const body = req.body as {
-      title?: string; description?: string; dueDate?: string; status?: string;
+    const { id } = req.params as { id: string };
+
+    const existing = await prisma.constructionMilestone.findUnique({ where: { id } });
+    if (!existing || existing.siteId !== siteId) {
+      res.status(404).json({ message: "Kilometre taşı bulunamadı." });
+      return;
+    }
+
+    const { title, isCompleted, order } = req.body as {
+      title?: string;
+      isCompleted?: boolean;
+      order?: number;
     };
 
-    const milestone = await prisma.constructionMilestone.findUnique({ where: { id } });
-    if (!milestone || milestone.siteId !== siteId) {
-      res.status(404).json({ message: "Kayıt bulunamadı." });
-      return;
-    }
-    if (milestone.cancelledAt) {
-      res.status(400).json({ message: "Bu kayıt iptal edilmiş, güncellenemez." });
-      return;
-    }
-    if (body.status !== undefined && !MILESTONE_STATUSES.includes(body.status as (typeof MILESTONE_STATUSES)[number])) {
-      res.status(400).json({ message: `status şu değerlerden biri olmalıdır: ${MILESTONE_STATUSES.join(", ")}` });
-      return;
-    }
+    const wasCompleted = existing.isCompleted;
+    const nowCompleting = isCompleted === true && !wasCompleted;
+    const nowUncompleting = isCompleted === false && wasCompleted;
 
     const updated = await prisma.constructionMilestone.update({
       where: { id },
       data: {
-        ...(body.title !== undefined ? { title: body.title.trim() } : {}),
-        ...(body.description !== undefined ? { description: body.description } : {}),
-        ...(body.dueDate !== undefined ? { dueDate: body.dueDate } : {}),
-        ...(body.status !== undefined ? { status: body.status } : {}),
-        ...(body.status === "completed" ? { completedAt: new Date() } : {}),
+        ...(title !== undefined ? { title: title.trim() } : {}),
+        ...(order !== undefined ? { order } : {}),
+        ...(isCompleted !== undefined ? { isCompleted } : {}),
+        ...(nowCompleting ? { completedAt: new Date() } : {}),
+        ...(nowUncompleting ? { completedAt: null } : {}),
       },
     });
 
-    await addAuditLog({
-      siteId,
-      action: "construction_milestone_updated",
-      performedBy: userId,
-      note: `Kilometre taşı güncellendi: ${milestone.title}${body.status ? ` — durum: ${body.status}` : ""}`,
-    });
+    // Tamamlandı işaretlemek kritik bir olay — audit log
+    if (nowCompleting || nowUncompleting) {
+      await addAuditLog({
+        siteId,
+        action: nowCompleting ? "construction_milestone_completed" : "construction_milestone_uncompleted",
+        performedBy: userId,
+        note: `Kilometre taşı: "${existing.title}"`,
+      });
 
-    res.json(toConstructionMilestoneDto(updated));
+      // Socket.IO — ilerleme takibi için anlık emit
+      const io = getIO();
+      if (io) {
+        io.to(`site:${siteId}`).emit("construction:milestone_updated", {
+          siteId,
+          milestoneId: id,
+          isCompleted: updated.isCompleted,
+          completedAt: updated.completedAt?.toISOString() ?? null,
+        });
+      }
+
+      // Milestone tamamlandıysa residentlara push bildir
+      if (nowCompleting) {
+        try {
+          await notificationService.send({
+            siteId,
+            type: "construction_milestone",
+            title: "✅ İnşaat Aşaması Tamamlandı",
+            message: existing.title,
+            fromUserId: userId,
+            fromName: "Müteahhit",
+            toRoles: ["resident"],
+            toUserIds: [],
+          });
+        } catch (err) {
+          logger.warn({ err, milestoneId: id }, "[CONSTRUCTION] Milestone push notification gönderilemedi");
+        }
+      }
+    }
+
+    res.json(updated);
   },
 );
 
+// ─── Milestones: Hard Delete ──────────────────────────────────────────────────
 router.delete(
   "/construction/milestones/:id",
   requireAuth,
-  blockRoles("merchant", "resident", "security"),
+  requireRole("admin", "contractor"),
+  requireContractorSite(),
+  requirePhase("construction"),
   async (req: Request, res: Response) => {
-    const { id } = req.params as { id: string };
     const { siteId, userId } = (req as AuthRequest).authUser;
+    const { id } = req.params as { id: string };
 
-    const milestone = await prisma.constructionMilestone.findUnique({ where: { id } });
-    if (!milestone || milestone.siteId !== siteId) {
-      res.status(404).json({ message: "Kayıt bulunamadı." });
-      return;
-    }
-    if (milestone.cancelledAt) {
-      res.status(400).json({ message: "Bu kayıt zaten silinmiş." });
+    const existing = await prisma.constructionMilestone.findUnique({ where: { id } });
+    if (!existing || existing.siteId !== siteId) {
+      res.status(404).json({ message: "Kilometre taşı bulunamadı." });
       return;
     }
 
-    const cancelled = await prisma.constructionMilestone.update({
-      where: { id },
-      data: { cancelledAt: new Date() },
-    });
+    await prisma.constructionMilestone.delete({ where: { id } });
 
     await addAuditLog({
       siteId,
-      action: "construction_milestone_cancelled",
+      action: "construction_milestone_deleted",
       performedBy: userId,
-      note: `Kilometre taşı iptal: ${milestone.title}`,
+      note: `Kilometre taşı silindi: "${existing.title}"`,
     });
 
-    res.json(toConstructionMilestoneDto(cancelled));
+    res.json({ message: "Kilometre taşı silindi." });
   },
 );
 

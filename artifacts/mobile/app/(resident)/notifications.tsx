@@ -59,7 +59,7 @@ function NotifCard({ n, onRead, userId }: { n: AppNotification; onRead: (id: str
         </View>
       </View>
       <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>{n.title}</Text>
-      {n.fromName ? (
+      {n.fromName && n.type !== "noise" ? (
         <View style={styles.senderRow}>
           <Feather name="user" size={11} color={colors.mutedForeground} />
           <Text style={[styles.senderText, { color: colors.mutedForeground }]}>{n.fromName}</Text>
@@ -85,6 +85,7 @@ export default function ResidentNotificationsScreen() {
   const params = useLocalSearchParams<{ action?: string }>();
 
   const [tab, setTab] = useState<"inbox" | "send">("inbox");
+  const [inboxTypeFilter, setInboxTypeFilter] = useState<NotificationType | "all">("all");
   const [notifType, setNotifType] = useState<NotificationType>("noise");
   const [targetMode, setTargetMode] = useState<TargetMode>("admin");
   const [title, setTitle] = useState("");
@@ -100,9 +101,23 @@ export default function ResidentNotificationsScreen() {
   useEffect(() => {
     if (paramsApplied.current) return;
     paramsApplied.current = true;
-    if (params.action === "cargo") { setTab("send"); setNotifType("cargo"); setTargetMode("security"); }
-    else if (params.action === "noise") { setTab("send"); setNotifType("noise"); setTargetMode("admin"); }
+    if (params.action === "cargo") {
+      setTab("inbox");
+      setInboxTypeFilter("cargo");
+    } else if (params.action === "noise") {
+      setTab("send"); setNotifType("noise"); setTargetMode("daire");
+    }
   }, [params.action]);
+
+  // Enforce target mode based on notification type
+  useEffect(() => {
+    if (notifType === "cargo") {
+      setTargetMode("security");
+      setSelectedUserId("");
+    } else if (notifType === "noise") {
+      setTargetMode("daire");
+    }
+  }, [notifType]);
 
   const loadResidents = useCallback(async () => {
     if (!user) return;
@@ -112,7 +127,10 @@ export default function ResidentNotificationsScreen() {
 
   useEffect(() => { if (tab === "send") loadResidents(); }, [tab, loadResidents]);
 
-  const myNotifs = getMyNotifications();
+  const allMyNotifs = getMyNotifications();
+  const myNotifs = inboxTypeFilter === "all"
+    ? allMyNotifs
+    : allMyNotifs.filter((n) => n.type === inboxTypeFilter);
   const userId = user?.id ?? "";
   const unread = myNotifs.filter((n) => !n.readBy.includes(userId));
   const read = myNotifs.filter((n) => n.readBy.includes(userId));
@@ -127,18 +145,24 @@ export default function ResidentNotificationsScreen() {
     if (!title.trim() || !message.trim() || !user) return;
     if (targetMode === "daire" && !selectedUserId) return;
     setLoading(true);
-    await sendNotification({
-      type: notifType,
-      title: title.trim(),
-      message: message.trim(),
-      fromUserId: user.id,
-      fromName: user.name,
-      siteId: user.siteId,
-      toRoles: targetMode === "daire" ? undefined : [targetMode],
-      toUserIds: targetMode === "daire" ? [selectedUserId] : undefined,
-    });
-    setLoading(false); setSent(true); setTitle(""); setMessage(""); setSelectedUserId("");
-    setTimeout(() => setSent(false), 3000);
+    try {
+      await sendNotification({
+        type: notifType,
+        title: title.trim(),
+        message: message.trim(),
+        fromUserId: user.id,
+        fromName: user.name,
+        siteId: user.siteId,
+        toRoles: targetMode === "daire" ? undefined : [targetMode],
+        toUserIds: targetMode === "daire" ? [selectedUserId] : undefined,
+      });
+      setSent(true); setTitle(""); setMessage(""); setSelectedUserId("");
+      setTimeout(() => setSent(false), 3000);
+    } catch (e) {
+      console.error("Bildirim gönderilemedi:", e);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
@@ -167,10 +191,25 @@ export default function ResidentNotificationsScreen() {
 
       {tab === "inbox" ? (
         <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 100 }]} showsVerticalScrollIndicator={false}>
+          {inboxTypeFilter !== "all" && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 4 }}>
+              <View style={[styles.catPill, { backgroundColor: (TYPE_META[inboxTypeFilter]?.color ?? "#64748b") + "20", borderRadius: 20 }]}>
+                <Feather name={TYPE_META[inboxTypeFilter]?.icon ?? "bell"} size={12} color={TYPE_META[inboxTypeFilter]?.color ?? "#64748b"} />
+                <Text style={[styles.catText, { color: TYPE_META[inboxTypeFilter]?.color ?? "#64748b" }]}>
+                  {TYPE_META[inboxTypeFilter]?.label ?? inboxTypeFilter} bildirimleri
+                </Text>
+              </View>
+              <Pressable onPress={() => setInboxTypeFilter("all")} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, backgroundColor: colors.muted }}>
+                <Text style={{ fontSize: 11, fontFamily: "Inter_500Medium", color: colors.mutedForeground }}>Tümünü Göster</Text>
+              </Pressable>
+            </View>
+          )}
           {myNotifs.length === 0 ? (
             <View style={styles.empty}>
               <Feather name="bell" size={44} color={colors.mutedForeground} />
-              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Bildirim yok</Text>
+              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+                {inboxTypeFilter !== "all" ? `${TYPE_META[inboxTypeFilter]?.label ?? "Kargo"} bildirimi yok` : "Bildirim yok"}
+              </Text>
               <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>Gelen bildirimler burada görünecek</Text>
             </View>
           ) : (
@@ -205,13 +244,25 @@ export default function ResidentNotificationsScreen() {
 
           <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>KİME GÖNDERİLSİN?</Text>
           <View style={styles.targetRow}>
-            {([["admin", "Yönetici", "settings"], ["security", "Güvenlik", "shield"], ["daire", "Belirli Daire", "home"]] as [TargetMode, string, string][]).map(([k, l, i]) => (
-              <Pressable key={k} onPress={() => { setTargetMode(k); setSelectedUserId(""); }}
-                style={[styles.targetBtn, { borderRadius: 10, borderColor: targetMode === k ? colors.primary : colors.border, backgroundColor: targetMode === k ? colors.primaryLight : colors.card }]}>
-                <Feather name={i as any} size={16} color={targetMode === k ? colors.primary : colors.mutedForeground} />
-                <Text style={[styles.targetLabel, { color: targetMode === k ? colors.primary : colors.foreground }]}>{l}</Text>
-              </Pressable>
-            ))}
+            {([["admin", "Yönetici", "settings"], ["security", "Güvenlik", "shield"], ["daire", "Belirli Daire", "home"]] as [TargetMode, string, string][]).map(([k, l, i]) => {
+              const isLocked =
+                (notifType === "cargo" && k !== "security") ||
+                (notifType === "noise" && k !== "daire");
+              const isActive = targetMode === k;
+              return (
+                <Pressable key={k}
+                  onPress={() => { if (!isLocked) { setTargetMode(k); setSelectedUserId(""); } }}
+                  style={[styles.targetBtn, {
+                    borderRadius: 10,
+                    borderColor: isActive ? colors.primary : colors.border,
+                    backgroundColor: isActive ? colors.primaryLight : isLocked ? colors.muted : colors.card,
+                    opacity: isLocked ? 0.45 : 1,
+                  }]}>
+                  <Feather name={i as any} size={16} color={isActive ? colors.primary : colors.mutedForeground} />
+                  <Text style={[styles.targetLabel, { color: isActive ? colors.primary : colors.foreground }]}>{l}</Text>
+                </Pressable>
+              );
+            })}
           </View>
 
           {targetMode === "daire" && (
@@ -293,7 +344,7 @@ export default function ResidentNotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 16, gap: 12, paddingBottom: 8, backgroundColor: "white" },
+  header: { paddingHorizontal: 16, gap: 12, paddingBottom: 8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   title: { fontSize: 22, fontFamily: "Inter_700Bold" },
   badge: { paddingHorizontal: 8, paddingVertical: 3 },

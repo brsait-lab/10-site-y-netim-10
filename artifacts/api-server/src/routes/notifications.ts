@@ -17,6 +17,7 @@ import { blockRoles } from "../middlewares/requireRole.js";
 import { addAuditLog } from "../lib/audit.js";
 import { requireActiveSubscription } from "../middlewares/requireActiveSubscription.js";
 import { notificationService } from "../services/NotificationService.js";
+import { cacheGet, cacheSet, cacheDel } from "../lib/cache.js";
 
 const router = Router();
 
@@ -30,9 +31,11 @@ function toDto(
   readByIds: string[] = [],
 ) {
   if (!n) return null;
+  const isNoise = n.type === "noise";
   return {
     id: n.id, type: n.type, title: n.title, message: n.message,
-    fromUserId: n.fromUserId, fromName: n.fromName,
+    fromUserId: isNoise ? null : n.fromUserId,
+    fromName: isNoise ? null : n.fromName,
     toRoles: n.toRoles ?? undefined, toUserIds: n.toUserIds ?? undefined,
     siteId: n.siteId,
     readBy: readByIds,
@@ -40,15 +43,52 @@ function toDto(
   };
 }
 
-router.get("/notifications", requireAuth, blockRoles("merchant"), async (req: Request, res: Response) => {
-  const { siteId } = (req as AuthRequest).authUser;
+// C1 — GET /notifications/unread-count (30s cache, user-level key)
+router.get("/notifications/unread-count", requireAuth, async (req: Request, res: Response) => {
+  const { siteId, userId } = (req as AuthRequest).authUser;
+  const key = `cache:notif:unread:${siteId}:${userId}`;
+
+  const cached = await cacheGet<{ count: number }>(key);
+  if (cached) { res.json(cached); return; }
+
+  const notifs = await notificationService.getForSite(siteId, 500, 0);
+  if (notifs.length === 0) {
+    const result = { count: 0 };
+    await cacheSet(key, result, 30);
+    res.json(result);
+    return;
+  }
+
+  const reads = await prisma.notificationRead.findMany({
+    where: { notificationId: { in: notifs.map((n) => n.id) }, userId },
+    select: { notificationId: true },
+  });
+
+  const readIds = new Set(reads.map((r) => r.notificationId));
+  const count = notifs.filter((n) => !readIds.has(n.id)).length;
+  const result = { count };
+  await cacheSet(key, result, 30);
+  res.json(result);
+});
+
+router.get("/notifications", requireAuth, async (req: Request, res: Response) => {
+  const { siteId, userId, role } = (req as AuthRequest).authUser;
 
   const rawLimit = parseInt((req.query["limit"] as string) ?? "", 10);
   const rawOffset = parseInt((req.query["offset"] as string) ?? "0", 10);
   const limit = Number.isFinite(rawLimit) ? Math.min(rawLimit, MAX_LIMIT) : DEFAULT_LIMIT;
   const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
 
-  const rows = await notificationService.getForSite(siteId, limit, offset);
+  // Merchants have siteId="global" and can only receive notifications explicitly
+  // addressed to them via toUserIds — query by userId instead of siteId
+  const rows = role === "merchant"
+    ? await prisma.notification.findMany({
+        where: { toUserIds: { has: userId } },
+        orderBy: { createdAt: "desc" },
+        take: Math.min(limit, 500),
+        skip: offset,
+      })
+    : await notificationService.getForSite(siteId, limit, offset);
 
   if (rows.length === 0) {
     res.json([]);
@@ -94,22 +134,30 @@ router.post(
       }
 
       if (body.type === "noise") {
-        const targetUserId = body.toUserIds?.[0];
-        if (targetUserId) {
-          const dayStart = new Date();
-          dayStart.setHours(0, 0, 0, 0);
-          const count = await prisma.notification.count({
-            where: {
-              fromUserId: userId,
-              type: "noise",
-              toUserIds: { has: targetUserId },
-              createdAt: { gte: dayStart },
-            },
-          });
-          if (count >= 1) {
-            res.status(429).json({ message: "Aynı kişiye bugün zaten gürültü bildirimi gönderdiniz." });
-            return;
-          }
+        const toUserIds = body.toUserIds ?? [];
+        const toRoles = body.toRoles ?? [];
+        if (toUserIds.length === 0) {
+          res.status(403).json({ message: "Gürültü bildirimi yalnızca belirli bir kişiye gönderilebilir. Lütfen daire seçin." });
+          return;
+        }
+        if (toRoles.length > 0) {
+          res.status(403).json({ message: "Gürültü bildirimi rol bazlı veya toplu gönderilemez." });
+          return;
+        }
+        const targetUserId = toUserIds[0];
+        const dayStart = new Date();
+        dayStart.setHours(0, 0, 0, 0);
+        const count = await prisma.notification.count({
+          where: {
+            fromUserId: userId,
+            type: "noise",
+            toUserIds: { has: targetUserId },
+            createdAt: { gte: dayStart },
+          },
+        });
+        if (count >= 1) {
+          res.status(429).json({ message: "Aynı kişiye bugün zaten gürültü bildirimi gönderdiniz." });
+          return;
         }
       }
 
@@ -128,16 +176,37 @@ router.post(
           return;
         }
       }
+
+      if (body.type === "general") {
+        const toRoles = body.toRoles ?? [];
+        const toUserIds = body.toUserIds ?? [];
+        const allowedRoles = ["admin", "security"];
+        if (toRoles.length === 0 && toUserIds.length === 0) {
+          res.status(403).json({ message: "Alıcı belirtilmesi zorunludur." });
+          return;
+        }
+        if (toRoles.some((r) => !allowedRoles.includes(r))) {
+          res.status(403).json({ message: "Sakin yalnızca yönetici, güvenlik veya belirli bir kişiye bildirim gönderebilir." });
+          return;
+        }
+      }
     }
 
     if (role === "security") {
-      const isOperational = (SECURITY_OPERATIONAL_TYPES as readonly string[]).includes(body.type);
+      const SECURITY_ALLOWED_TYPES = [...SECURITY_OPERATIONAL_TYPES, "general", "security"] as string[];
       const toRoles = body.toRoles ?? [];
-      if (!isOperational || toRoles.includes("merchant")) {
-        if (toRoles.includes("merchant")) {
-          res.status(403).json({ message: "Güvenlik görevlisi esnafa bildirim gönderemez." });
-          return;
-        }
+      const toUserIds = body.toUserIds ?? [];
+      if (!SECURITY_ALLOWED_TYPES.includes(body.type)) {
+        res.status(403).json({ message: "Güvenlik görevlisi bu türde bildirim gönderemez." });
+        return;
+      }
+      if (toRoles.includes("merchant")) {
+        res.status(403).json({ message: "Güvenlik görevlisi esnafa bildirim gönderemez." });
+        return;
+      }
+      if (toRoles.length === 0 && toUserIds.length === 0) {
+        res.status(403).json({ message: "Site geneline bildirim gönderilemez. Lütfen alıcı belirtin." });
+        return;
       }
     }
 
@@ -172,7 +241,7 @@ router.post(
   },
 );
 
-router.patch("/notifications/:id/read", requireAuth, blockRoles("merchant"), async (req: Request, res: Response) => {
+router.patch("/notifications/:id/read", requireAuth, async (req: Request, res: Response) => {
   const { id } = req.params as { id: string };
   const { userId, siteId } = (req as AuthRequest).authUser;
 
@@ -180,6 +249,9 @@ router.patch("/notifications/:id/read", requireAuth, blockRoles("merchant"), asy
   if (!exists || exists.siteId !== siteId) { res.status(404).json({ message: "Bildirim bulunamadı." }); return; }
 
   await notificationService.markRead(id, userId);
+
+  // Invalidate unread-count cache for this user
+  await cacheDel(`cache:notif:unread:${siteId}:${userId}`);
 
   res.status(204).end();
 });

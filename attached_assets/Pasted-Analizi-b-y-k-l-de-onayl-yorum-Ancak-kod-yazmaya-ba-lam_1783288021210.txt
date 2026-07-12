@@ -1,0 +1,141 @@
+Analizi büyük ölçüde onaylıyorum. Ancak kod yazmaya başlamadan önce ürün mimarisini son kez netleştirmek istiyorum.
+
+Henüz kod yazma.
+
+Son kez mimariyi aşağıdaki ürün kararlarına göre güncelle.
+
+## Ürün Kararları
+
+### 1. Sales fazı korunacak.
+
+Ancak v1'de yalnızca;
+
+* Proje bilgisi
+* İnşaat ilerleme durumu
+* Tahmini teslim tarihi
+* Müteahhit iletişim bilgileri
+
+gösterilecek.
+
+Satış sürecine ait gelişmiş özellikler (ödeme planı, rezervasyon, sözleşme vb.) v2'ye bırakılacak.
+
+---
+
+### 2. Unit tablosu v1'e eklenmeyecek.
+
+Şimdilik unitKey yaklaşımı kullanılacak.
+
+İleride Unit tablosuna kolay migrate edilebilecek şekilde tasarlanacak.
+
+---
+
+### 3. Contractor
+
+Contractor ilk sürümde yalnızca tek site yönetecek.
+
+Birden fazla site desteği v2'ye bırakılacak.
+
+---
+
+### 4. Delivery
+
+DeliveryFile minimum alanlarla oluşturulacak.
+
+Teslim sürecini çalıştıracak kadar bilgi tutulacak.
+
+---
+
+### 5. Site.phase yapısı korunacak.
+
+sales
+
+construction
+
+delivery
+
+living
+
+şeklinde devam edecek.
+
+---
+
+## Buna ek olarak iki yeni ürün özelliğini mimariye ekle.
+
+### A) Project Branding
+
+Her proje veya site;
+
+* kendi logosuna
+* kendi renklerine
+* kapak görseline
+* iletişim bilgilerine
+
+sahip olabilecek.
+
+İnşaat aşamasında müteahhit markası gösterilecek.
+
+Site teslim edildikten sonra aynı uygulama otomatik olarak site yönetimi markasına dönüşebilecek.
+
+---
+
+### B) Site Template
+
+Yeni site oluşturulurken;
+
+* blok sayısı
+* kat sayısı
+* daire sayısı
+
+girildiğinde sistem temel yapıyı otomatik oluşturabilecek.
+
+Yönetici tek tek daire oluşturmak zorunda kalmayacak.
+
+---
+
+## C) Geleceğe Hazırlık (Önemli)
+
+Ürün ileride çok sayıda site tarafından kullanılacak.
+
+Bu nedenle bugün geliştireceğimiz bütün modüller;
+
+* yeniden kullanılabilir,
+* bağımsız,
+* birbirinden mümkün olduğunca az bağımlı,
+* modüler
+
+şekilde tasarlansın.
+
+İleride yeni modüller (KVKK, reklam sistemi, akıllı bina, IoT cihazları, rezervasyon sistemi, bakım yönetimi, dijital teslim, yapay zekâ destekli yönetim vb.) mevcut yapıyı bozmadan eklenebilsin.
+
+---
+
+## D) Rekabet Avantajı
+
+Bu uygulamanın amacı mevcut site yönetim uygulamalarını kopyalamak değildir.
+
+Hedefimiz;
+
+bir sitenin yaşam döngüsünü;
+
+* satıştan,
+* inşaata,
+* teslime,
+* site yönetimine
+
+kadar tek platformda yönetebilen modüler bir SaaS ürünü oluşturmaktır.
+
+Bu nedenle mimari oluşturulurken sadece bugünkü ihtiyaçlar değil, 5-10 yıllık büyüme planı da göz önünde bulundurulsun.
+
+---
+
+Kod yazmaya başlamadan önce bu yeni bilgilerle ürün mimarisini son kez değerlendir.
+
+Eksik gördüğün noktaları belirt.
+
+Riskleri belirt.
+
+Daha iyi olabilecek önerilerini paylaş.
+
+Sonunda güncellenmiş ürün mimarisini çıkar.
+
+Bu mimari bundan sonraki tüm geliştirmelerin referansı olacak.
