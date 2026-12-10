@@ -65,10 +65,32 @@ router.get("/chats/:id/participants", requireAuth, async (req: Request, res: Res
 // Vendors CANNOT create chats — only admin, resident, security can initiate
 router.post("/chats", requireAuth, blockRoles("merchant"), async (req: Request, res: Response) => {
   const { userId, siteId } = (req as AuthRequest).authUser;
-  const body = req.body as { title: string; participantIds: string[] };
+  const body = req.body as { title: string; participantIds?: string[] };
 
   if (!body.title?.trim()) {
     res.status(400).json({ message: "Sohbet başlığı zorunludur." });
+    return;
+  }
+
+  if (body.participantIds !== undefined && !Array.isArray(body.participantIds)) {
+    res.status(400).json({ message: "Katılımcı listesi geçerli değil." });
+    return;
+  }
+
+  const participantIds = Array.from(new Set([userId, ...(body.participantIds ?? [])]))
+    .filter((id): id is string => typeof id === "string" && id.length > 0);
+
+  const sameSiteUsers = await prisma.user.findMany({
+    where: {
+      id: { in: participantIds },
+      siteId,
+      deletedAt: null,
+    },
+    select: { id: true },
+  });
+
+  if (sameSiteUsers.length !== participantIds.length) {
+    res.status(400).json({ message: "Katılımcılardan biri bu siteye ait değil." });
     return;
   }
 
@@ -82,7 +104,6 @@ router.post("/chats", requireAuth, blockRoles("merchant"), async (req: Request, 
     },
   });
 
-  const participantIds = Array.from(new Set([userId, ...(body.participantIds ?? [])]));
   await prisma.chatParticipant.createMany({
     data: participantIds.map((uid) => ({ chatId: chat.id, userId: uid })),
     skipDuplicates: true,

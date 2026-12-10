@@ -1,8 +1,3 @@
-/**
- * PHASE 11:   Sentry, scheduler, archiving
- * PHASE A:    Socket.IO WebSocket, BullMQ/Redis queue, Redis cache
- */
-
 import * as Sentry from "@sentry/node";
 
 const SENTRY_DSN = process.env["SENTRY_DSN"];
@@ -35,6 +30,7 @@ import app from "./app.js";
 import { logger } from "./lib/logger.js";
 import { startScheduler } from "./lib/scheduler.js";
 import { verifyToken, type AuthUser } from "./lib/auth.js";
+import { prisma } from "./lib/prisma.js";
 import { chatService, WebSocketChatProvider } from "./services/ChatService.js";
 import { queueService } from "./services/QueueService.js";
 import { setIO } from "./lib/wsState.js";
@@ -81,8 +77,38 @@ io.on("connection", (socket) => {
   // Auto-join site room for notifications
   socket.join(`site:${authUser.siteId}`);
 
-  socket.on("join_chat", (chatId: string) => {
-    socket.join(`chat:${chatId}`);
+  socket.on("join_chat", async (chatId: string) => {
+    if (typeof chatId !== "string" || chatId.length === 0) {
+      socket.emit("chat_join_error", { chatId, message: "Geçersiz sohbet kimliği." });
+      return;
+    }
+
+    try {
+      const chat = await prisma.chat.findFirst({
+        where: { id: chatId, siteId: authUser.siteId },
+        select: { id: true },
+      });
+
+      if (!chat) {
+        socket.emit("chat_join_error", { chatId, message: "Sohbet bulunamadı." });
+        return;
+      }
+
+      const participant = await prisma.chatParticipant.findUnique({
+        where: { chatId_userId: { chatId, userId: authUser.userId } },
+        select: { id: true },
+      });
+
+      if (!participant) {
+        socket.emit("chat_join_error", { chatId, message: "Bu sohbete erişim yetkiniz yok." });
+        return;
+      }
+
+      await socket.join(`chat:${chatId}`);
+    } catch (error) {
+      logger.warn({ err: error, userId: authUser.userId, chatId }, "WebSocket chat room join failed");
+      socket.emit("chat_join_error", { chatId, message: "Sohbet odasına katılınamadı." });
+    }
   });
 
   socket.on("leave_chat", (chatId: string) => {
@@ -154,7 +180,6 @@ async function shutdown(signal: string) {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
-// ── Start server ──────────────────────────────────────────────────────────
 httpServer.on("error", (err) => {
   if (SENTRY_DSN) Sentry.captureException(err);
   logger.error({ err }, "Error listening on port");
